@@ -25,7 +25,7 @@ export const queueRemoteRollback = async (deployment: Deployment, project: Proje
 		await getRepo();
 	const environmentVariables = await listEnvironmentVariablesForDeploy(
 		deployment.projectId ?? "",
-		deployment.environment ?? undefined,
+		deployment.environmentId ?? undefined,
 	);
 	const volumes = await listVolumes(deployment.projectId ?? "");
 

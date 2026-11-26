@@ -6,16 +6,38 @@ import {
 	getServerById,
 	listProjectsByTag,
 	regenerateDeployWebhookToken,
+	resolveRequestedEnvironmentId,
 } from "../../db/repo";
 import { resolveDefaultServerId } from "../../utils/server-default";
 import { created, fail, ok } from "../response";
 
-const triggerProjectDeploy = async (projectId: string, branch?: string) => {
+interface TriggerDeployOptions {
+	branch?: string;
+	environmentId?: string;
+	environment?: string;
+}
+
+const readEnvironmentInput = (body: unknown): TriggerDeployOptions => {
+	const input = (typeof body === "object" && body !== null ? body : {}) as Record<string, unknown>;
+	return {
+		branch: typeof input.branch === "string" ? input.branch : undefined,
+		environmentId: typeof input.environmentId === "string" ? input.environmentId.trim() || undefined : undefined,
+		environment: typeof input.environment === "string" ? input.environment.trim() || undefined : undefined,
+	};
+};
+
+const triggerProjectDeploy = async (projectId: string, opts: TriggerDeployOptions = {}) => {
 	const project = await getProjectById(projectId);
 	if (!project) throw new Error("Project not found");
 	const serverId = await resolveDefaultServerId(project.serverId);
 	const server = await getServerById(serverId);
 	if (!server) throw new Error("Deployment server not found");
+	const environmentId =
+		(await resolveRequestedEnvironmentId({
+			projectId,
+			environmentId: opts.environmentId,
+			environment: opts.environment,
+		})) ?? undefined;
 	if (project.sourceType === "image") {
 		if (!project.imageRef) throw new Error("Project has no image reference");
 		const deployment = await createDeployment({
@@ -23,8 +45,9 @@ const triggerProjectDeploy = async (projectId: string, branch?: string) => {
 			serverId,
 			sourceType: "image",
 			sourceRef: project.imageRef,
-			branch: branch ?? null,
-		} as any);
+			branch: opts.branch ?? undefined,
+			environmentId,
+		});
 		const { dispatchDeployment } = await import("../deployments");
 		await dispatchDeployment(deployment, project, server);
 		return deployment;
@@ -37,7 +60,8 @@ const triggerProjectDeploy = async (projectId: string, branch?: string) => {
 		serverId,
 		sourceType: "git",
 		sourceRef: project.repoUrl,
-		branch: branch ?? project.repoBranch ?? undefined,
+		branch: opts.branch ?? project.repoBranch ?? undefined,
+		environmentId,
 	});
 	const { dispatchDeployment } = await import("../deployments");
 	await dispatchDeployment(deployment, project, server);
@@ -59,25 +83,26 @@ export const projectAutomationRoutes = new Elysia()
 			set.status = 404;
 			return fail(`No projects tagged ${tag}`);
 		}
+		const opts = readEnvironmentInput(body);
 		const deployments = [];
 		const failures: { projectId: string; error: string }[] = [];
 		for (const project of projects) {
 			try {
-				deployments.push(await triggerProjectDeploy(project.id, body?.branch));
+				deployments.push(await triggerProjectDeploy(project.id, opts));
 			} catch (error) {
 				failures.push({ projectId: project.id, error: error instanceof Error ? error.message : String(error) });
 			}
 		}
 		return created({ deployments, failures }, `Triggered ${deployments.length} deployment(s)`);
 	})
-	.post("/webhooks/deploy/:token", async ({ params: { token }, body, set }) => {
+	.post("/webhooks/deploy/:token", async ({ params: { token }, body, set }: any) => {
 		const project = await getProjectByDeployWebhookToken(token);
 		if (!project) {
 			set.status = 404;
 			return fail("Unknown deploy webhook");
 		}
 		try {
-			const deployment = await triggerProjectDeploy(project.id, body?.branch);
+			const deployment = await triggerProjectDeploy(project.id, readEnvironmentInput(body));
 			return created({ deployment }, "Deployment triggered");
 		} catch (error) {
 			set.status = 400;

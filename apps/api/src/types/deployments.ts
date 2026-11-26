@@ -17,6 +17,9 @@ export interface Deployment {
 	commitSha: string | null;
 	replicas: number;
 	environment: string | null;
+	environmentId: string | null;
+	environmentName: string | null;
+	environmentSlug: string | null;
 	failureReason: string | null;
 	clearCache: boolean;
 	finishedAt: string | null;
@@ -39,6 +42,7 @@ export interface CreateDeploymentInput {
 	branch?: string;
 	commitSha?: string;
 	environment?: string;
+	environmentId?: string;
 	clearCache?: boolean;
 }
 

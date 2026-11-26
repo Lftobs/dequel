@@ -19,7 +19,7 @@ export const queueRemoteDeployment = async (deployment: Deployment, project: Pro
 		throw new Error("Remote deployment requires an agent server");
 	const environmentVariables = await listEnvironmentVariablesForDeploy(
 		project.id,
-		deployment.environment ?? "production",
+		deployment.environmentId ?? undefined,
 	);
 	const payload: RemoteGitDeployPayload = {
 		deploymentId: deployment.id,

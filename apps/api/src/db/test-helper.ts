@@ -23,6 +23,7 @@ const TABLE_NAMES = [
 	"diag_stages",
 	"domains",
 	"environment_variables",
+	"environments",
 	"github_integrations",
 	"llm_provider_keys",
 	"platform_settings",

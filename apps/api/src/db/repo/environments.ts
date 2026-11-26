@@ -179,3 +179,32 @@ export const resolveEnvironmentIdForSlug = async (projectId: string, slug: strin
 	const production = await getOrCreateProductionEnvironment(projectId);
 	return production.id;
 };
+
+export const resolveDeploymentEnvironmentId = async (
+	projectId: string | null | undefined,
+	environmentId: string | null | undefined,
+): Promise<string | null> => {
+	if (environmentId) return environmentId;
+	if (!projectId) return null;
+	const production = await getOrCreateProductionEnvironment(projectId);
+	return production.id;
+};
+
+export const resolveRequestedEnvironmentId = async (input: {
+	projectId?: string | null;
+	environmentId?: string | null;
+	environment?: string | null;
+}): Promise<string | null> => {
+	const environmentId = input.environmentId?.trim();
+	if (environmentId) {
+		const env = await getEnvironmentById(environmentId);
+		if (!env) throw new EnvironmentValidationError("Environment not found");
+		if (input.projectId && env.projectId !== input.projectId) {
+			throw new EnvironmentValidationError("Environment does not belong to this project");
+		}
+		return env.id;
+	}
+	if (!input.projectId) return null;
+	const slug = input.environment?.trim().toLowerCase();
+	return resolveEnvironmentIdForSlug(input.projectId, slug ?? "");
+};

@@ -109,7 +109,9 @@ export {
 	listEnvironmentsByProject,
 	PRODUCTION_ENVIRONMENT_SLUG,
 	ProductionEnvironmentError,
+	resolveDeploymentEnvironmentId,
 	resolveEnvironmentIdForSlug,
+	resolveRequestedEnvironmentId,
 	updateEnvironment,
 } from "./environments";
 export { getGithubIntegration, setGithubIntegration } from "./github";

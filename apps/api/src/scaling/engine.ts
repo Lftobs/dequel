@@ -1,7 +1,13 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import Redis from "ioredis";
-import { getProjectById, getScalingPolicy, listDeployments, listEnvironmentVariablesForDeploy } from "../db/repo";
+import {
+	getProjectById,
+	getScalingPolicy,
+	listDeployments,
+	listEnvironmentVariablesForDeploy,
+	resolveDeploymentEnvironmentId,
+} from "../db/repo";
 import type { Server } from "../types";
 import { config } from "../utils/config";
 import { DEQUEL_MANAGED_LABEL } from "../utils/dequel-labels";
@@ -317,7 +323,14 @@ class ScalingEngine {
 	}
 
 	private async scaleUp(
-		dep: { id: string; projectId: string | null; containerName: string | null; serverId?: string | null },
+		dep: {
+			id: string;
+			projectId: string | null;
+			environmentId?: string | null;
+			containerName: string | null;
+			serverId?: string | null;
+			imageTag?: string | null;
+		},
 		maxReplicas: number,
 		slug: string,
 		target: Target,
@@ -416,7 +429,13 @@ class ScalingEngine {
 	}
 
 	private async scaleDown(
-		dep: { id: string; projectId: string | null; containerName: string | null; serverId?: string | null },
+		dep: {
+			id: string;
+			projectId: string | null;
+			environmentId?: string | null;
+			containerName: string | null;
+			serverId?: string | null;
+		},
 		minReplicas: number,
 		slug: string,
 		target: Target,
@@ -445,7 +464,13 @@ class ScalingEngine {
 	}
 
 	private async enqueueScaleJob(
-		dep: { id: string; projectId: string | null; containerName: string | null; imageTag?: string | null },
+		dep: {
+			id: string;
+			projectId: string | null;
+			environmentId?: string | null;
+			containerName: string | null;
+			imageTag?: string | null;
+		},
 		server: Server,
 		action: "up" | "down",
 		replicas: number,
@@ -453,7 +478,10 @@ class ScalingEngine {
 	) {
 		const { createAgentJob, upsertRoute } = await import("../db/repo");
 		const project = dep.projectId ? await getProjectById(dep.projectId) : null;
-		const envVars = dep.projectId ? await listEnvironmentVariablesForDeploy(dep.projectId) : [];
+		const environmentId = await resolveDeploymentEnvironmentId(dep.projectId, dep.environmentId ?? null);
+		const envVars = dep.projectId
+			? await listEnvironmentVariablesForDeploy(dep.projectId, environmentId ?? undefined)
+			: [];
 		const payload = {
 			deploymentId: dep.id,
 			projectId: dep.projectId,
@@ -508,7 +536,7 @@ class ScalingEngine {
 
 	private async updateCaddyRoute(
 		slug: string,
-		dep: { id: string; projectId: string | null; containerName: string | null },
+		dep: { id: string; projectId: string | null; environmentId?: string | null; containerName: string | null },
 		replicaCount: number,
 		target: Target,
 	) {
@@ -516,7 +544,8 @@ class ScalingEngine {
 
 		if (dep.projectId) {
 			try {
-				const envVars = await listEnvironmentVariablesForDeploy(dep.projectId);
+				const environmentId = await resolveDeploymentEnvironmentId(dep.projectId, dep.environmentId ?? null);
+				const envVars = await listEnvironmentVariablesForDeploy(dep.projectId, environmentId ?? undefined);
 				const portVar = envVars.find((v) => v.key === "PORT");
 				if (portVar?.value) {
 					const parsedPort = Number(portVar.value);

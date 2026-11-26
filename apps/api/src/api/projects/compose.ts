@@ -3,6 +3,11 @@ import { basename, join } from "node:path";
 import { Elysia } from "elysia";
 import { parse as parseYaml } from "yaml";
 import { createDeployment, listDeployments } from "../../db/repo/deployments";
+import {
+	EnvironmentValidationError,
+	resolveEnvironmentIdForSlug,
+	resolveRequestedEnvironmentId,
+} from "../../db/repo/environments";
 import { getProjectById, updateProject } from "../../db/repo/projects";
 import { getServerById } from "../../db/repo/servers";
 import { parseContainerTargetPort } from "../../orchestrator/compose";
@@ -14,7 +19,7 @@ import { created, fail, ok } from "../response";
 import { getTemplate, listTemplates } from "../templates/registry";
 import type { DeployTemplate } from "../templates/types";
 
-const getWorkspaceRoot = (): string => config.workspaceRoot || process.env.WORKSPACE_ROOT || "./workspace";
+const getWorkspaceRoot = (): string => process.env.WORKSPACE_ROOT || config.workspaceRoot || "./workspace";
 
 const readComposeFromArchive = async (archivePath: string): Promise<string | null> => {
 	if (!existsSync(archivePath)) return null;
@@ -140,7 +145,8 @@ export const getOrRecoverProjectCompose = async (project: any): Promise<string> 
 		if (template) {
 			const { renderCompose } = await import("../templates/registry");
 			const { listEnvironmentVariablesForDeploy } = await import("../../db/repo/env-vars");
-			const envs = await listEnvironmentVariablesForDeploy(project.id, "production").catch(() => []);
+			const environmentId = await resolveEnvironmentIdForSlug(project.id, "").catch(() => undefined);
+			const envs = await listEnvironmentVariablesForDeploy(project.id, environmentId).catch(() => []);
 			const envMap: Record<string, string> = {};
 			for (const e of envs) envMap[e.key] = e.value;
 			const rendered = renderCompose(template, envMap);
@@ -262,6 +268,22 @@ export const projectComposeRoutes = new Elysia()
 				typeof body.composeServices === "string" ? body.composeServices : JSON.stringify(body.composeServices);
 		}
 
+		let environmentId: string | undefined;
+		try {
+			environmentId =
+				(await resolveRequestedEnvironmentId({
+					projectId: project.id,
+					environmentId: typeof body.environmentId === "string" ? body.environmentId : null,
+					environment: typeof body.environment === "string" ? body.environment : null,
+				})) ?? undefined;
+		} catch (error) {
+			if (error instanceof EnvironmentValidationError) {
+				set.status = 400;
+				return fail(error.message);
+			}
+			throw error;
+		}
+
 		const uploadsDir = join(getWorkspaceRoot(), "uploads");
 		mkdirSync(uploadsDir, { recursive: true });
 		const archivePath = join(uploadsDir, `${Date.now()}-compose-${project.id}.zip`);
@@ -287,7 +309,7 @@ export const projectComposeRoutes = new Elysia()
 			serverId,
 			sourceType: "upload",
 			sourceRef: archivePath,
-			environment: "production",
+			environmentId,
 		});
 
 		const { dispatchDeployment } = await import("../deployments");

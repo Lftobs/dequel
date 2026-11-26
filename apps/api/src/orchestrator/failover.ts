@@ -141,6 +141,7 @@ export const failoverProject = async (
 			sourceRef: latest.sourceRef,
 			branch: latest.branch ?? undefined,
 			commitSha: latest.commitSha ?? undefined,
+			environmentId: latest.environmentId ?? undefined,
 			environment: latest.environment ?? undefined,
 			clearCache: false,
 		});

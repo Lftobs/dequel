@@ -5,7 +5,7 @@ import { config } from "../../utils/config";
 import { decryptValue, encryptValue } from "../../utils/crypto";
 import { getDb } from "../db-provider";
 import { environmentVariables } from "../schema";
-import { resolveEnvironmentIdForSlug } from "./environments";
+import { getEnvironmentById, resolveEnvironmentIdForSlug } from "./environments";
 import { getRowsAffected, now } from "./helpers";
 
 const mapEnvVar = (row: typeof environmentVariables.$inferSelect): EnvironmentVariable => ({
@@ -14,6 +14,7 @@ const mapEnvVar = (row: typeof environmentVariables.$inferSelect): EnvironmentVa
 	key: row.key,
 	value: row.value ?? "",
 	environment: row.environment,
+	environmentId: row.environmentId,
 	scope: (row.scope ?? "both") as EnvVarScope,
 	createdAt: row.createdAt,
 	updatedAt: row.updatedAt,
@@ -24,8 +25,18 @@ export const createEnvironmentVariable = async (
 ): Promise<EnvironmentVariable> => {
 	const id = randomUUID();
 	const timestamp = now();
-	const env = input.environment ?? "production";
-	const environmentId = await resolveEnvironmentIdForSlug(input.projectId, env);
+	let environment = input.environment ?? "production";
+	let environmentId: string;
+	if (input.environmentId?.trim()) {
+		const envRow = await getEnvironmentById(input.environmentId.trim());
+		if (!envRow || envRow.projectId !== input.projectId) {
+			throw new Error("Environment does not belong to this project");
+		}
+		environmentId = envRow.id;
+		if (!input.environment) environment = envRow.slug;
+	} else {
+		environmentId = await resolveEnvironmentIdForSlug(input.projectId, environment);
+	}
 	const encrypted = encryptValue(input.value, config.envEncryptionKey);
 	const db = await getDb();
 	await db
@@ -38,7 +49,7 @@ export const createEnvironmentVariable = async (
 			valueEncrypted: encrypted.encrypted,
 			valueIv: encrypted.iv,
 			valueTag: encrypted.tag,
-			environment: env,
+			environment,
 			environmentId,
 			scope: input.scope ?? "both",
 			createdAt: timestamp,
@@ -51,12 +62,14 @@ export const createEnvironmentVariable = async (
 
 export const seedComposeEnvVars = async (
 	projectId: string,
-	environment: string | undefined,
+	environmentId: string | undefined,
 	refs: { key: string; mode: string; defaultValue: string | null }[],
 ): Promise<Map<string, string>> => {
-	const env = environment ?? "production";
 	const keys = [...new Set(refs.map((r) => r.key))];
 	if (keys.length === 0) return new Map();
+	const resolvedId = environmentId ?? (await resolveEnvironmentIdForSlug(projectId, ""));
+	const envRow = await getEnvironmentById(resolvedId);
+	const env = envRow?.slug ?? "production";
 	const db = await getDb();
 	const existing = await db
 		.select({ key: environmentVariables.key })
@@ -64,7 +77,7 @@ export const seedComposeEnvVars = async (
 		.where(
 			and(
 				eq(environmentVariables.projectId, projectId),
-				eq(environmentVariables.environment, env),
+				eq(environmentVariables.environmentId, resolvedId),
 				inArray(environmentVariables.key, keys),
 			),
 		)
@@ -74,7 +87,13 @@ export const seedComposeEnvVars = async (
 	for (const ref of refs) {
 		if (present.has(ref.key)) continue;
 		const initial = ref.mode === "default" || ref.mode === "defaultUnset" ? (ref.defaultValue ?? "") : "";
-		await createEnvironmentVariable({ projectId, key: ref.key, value: initial, environment: env });
+		await createEnvironmentVariable({
+			projectId,
+			key: ref.key,
+			value: initial,
+			environment: env,
+			environmentId: resolvedId,
+		});
 		seeded.set(ref.key, initial);
 		present.add(ref.key);
 	}
@@ -83,11 +102,11 @@ export const seedComposeEnvVars = async (
 
 export const listEnvironmentVariables = async (
 	projectId: string,
-	environment?: string,
+	environmentId?: string,
 ): Promise<EnvironmentVariable[]> => {
 	const db = await getDb();
-	const cond = environment
-		? and(eq(environmentVariables.projectId, projectId), eq(environmentVariables.environment, environment))
+	const cond = environmentId
+		? and(eq(environmentVariables.projectId, projectId), eq(environmentVariables.environmentId, environmentId))
 		: eq(environmentVariables.projectId, projectId);
 	const rows = await db
 		.select()
@@ -124,11 +143,11 @@ const expandTemplateValues = (
 
 export const listEnvironmentVariablesForDeploy = async (
 	projectId: string,
-	environment?: string,
+	environmentId?: string,
 ): Promise<{ key: string; value: string; scope: EnvVarScope }[]> => {
 	const db = await getDb();
-	const cond = environment
-		? and(eq(environmentVariables.projectId, projectId), eq(environmentVariables.environment, environment))
+	const cond = environmentId
+		? and(eq(environmentVariables.projectId, projectId), eq(environmentVariables.environmentId, environmentId))
 		: eq(environmentVariables.projectId, projectId);
 	const rows = await db
 		.select({
@@ -154,8 +173,9 @@ export const listEnvironmentVariablesForDeploy = async (
 		return { key: row.key, value: row.value ?? "", scope: (row.scope ?? "both") as EnvVarScope };
 	});
 
+	const environmentSlug = environmentId ? ((await getEnvironmentById(environmentId))?.slug ?? null) : null;
 	const { listSharedEnvVarsForDeploy } = await import("./shared-env-vars");
-	const sharedVars = await listSharedEnvVarsForDeploy(projectId, environment);
+	const sharedVars = await listSharedEnvVarsForDeploy(projectId, environmentSlug ?? undefined);
 
 	const merged = [...sharedVars.filter((v) => !localVars.some((l) => l.key === v.key)), ...localVars];
 	return expandTemplateValues(merged) as { key: string; value: string; scope: EnvVarScope }[];

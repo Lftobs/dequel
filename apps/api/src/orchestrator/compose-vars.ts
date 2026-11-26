@@ -77,7 +77,7 @@ export interface EnsureComposeEnvOptions {
 	workspacePath: string;
 	sourceDir?: string | null;
 	projectId: string;
-	environment?: string;
+	environmentId?: string;
 	providedRows: { key: string; value: string; scope: string }[];
 	onLog: (line: string) => Promise<void>;
 }
@@ -95,7 +95,7 @@ export const ensureComposeVariables = async (opts: EnsureComposeEnvOptions): Pro
 	}
 	const refs = scanComposeVariables(text);
 	const { seedComposeEnvVars } = await import("../db/repo/env-vars");
-	const seeded = await seedComposeEnvVars(opts.projectId, opts.environment, refs);
+	const seeded = await seedComposeEnvVars(opts.projectId, opts.environmentId, refs);
 	if (seeded.size > 0) {
 		await opts.onLog(
 			`[env] Registered ${seeded.size} compose-defined env var(s) from the compose file: ${[...seeded.keys()].join(", ")}`,

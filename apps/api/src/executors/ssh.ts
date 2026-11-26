@@ -32,7 +32,10 @@ const slugify = (s: string) =>
 
 const buildEnvVars = async (deployment: Deployment) => {
 	const { listEnvironmentVariablesForDeploy } = await getRepo();
-	const vars = await listEnvironmentVariablesForDeploy(deployment.projectId ?? "", deployment.environment ?? undefined);
+	const vars = await listEnvironmentVariablesForDeploy(
+		deployment.projectId ?? "",
+		deployment.environmentId ?? undefined,
+	);
 	const runtime = vars.filter((v) => v.scope !== "build");
 	if (runtime.length === 0) return undefined;
 	const envVars: Record<string, string> = {};
@@ -95,7 +98,7 @@ const deployComposeRemote = async (deployment: Deployment, project: Project, ser
 	await updateDeploymentStatus(deployment.id, "building", { failureReason: null });
 	await emitLog(deployment.id, "system", `Deploying compose stack on server ${server.name} over SSH`);
 
-	const envVars = await listEnvironmentVariablesForDeploy(project.id, deployment.environment ?? undefined);
+	const envVars = await listEnvironmentVariablesForDeploy(project.id, deployment.environmentId ?? undefined);
 	const { resolveProjectGitUrl } = await import("../orchestrator/source");
 	const { seedComposeEnvVars } = await getRepo();
 
@@ -118,7 +121,7 @@ const deployComposeRemote = async (deployment: Deployment, project: Project, ser
 	});
 	const refs = parseRemoteComposeVarsMarker(result.stdout);
 	if (refs.length > 0) {
-		const seeded = await seedComposeEnvVars(project.id, deployment.environment, refs);
+		const seeded = await seedComposeEnvVars(project.id, deployment.environmentId ?? undefined, refs);
 		if (seeded.size > 0) {
 			await emitLog(
 				deployment.id,
@@ -334,7 +337,7 @@ export const sshExecutor: DeploymentExecutor = {
 		);
 
 		const imageTag = `${slugify(project.name)}-${deployment.id.slice(0, 8)}:latest`;
-		const allRows = await listEnvironmentVariablesForDeploy(project.id, deployment.environment ?? undefined);
+		const allRows = await listEnvironmentVariablesForDeploy(project.id, deployment.environmentId ?? undefined);
 		const envVars = allRows.filter((v) => v.scope !== "runtime");
 		const { resolveProjectGitUrl } = await import("../orchestrator/source");
 		const pgidEcho = `echo "DEQUEL_PGID:$(ps -o pgid= -p $$ | tr -d ' ')"`;

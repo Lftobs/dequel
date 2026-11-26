@@ -1,11 +1,20 @@
 import { randomUUID } from "node:crypto";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, getTableColumns } from "drizzle-orm";
 import type { CreateDeploymentInput, Deployment, DeploymentLog, DeploymentStatus, LogEvent } from "../../types";
 import { getDb } from "../db-provider";
-import { deploymentLogs, deployments } from "../schema";
+import { deploymentLogs, deployments, environments } from "../schema";
+import { EnvironmentValidationError, getEnvironmentById, resolveEnvironmentIdForSlug } from "./environments";
 import { formatTimestamp, getRowsAffected, now } from "./helpers";
 
-const mapDeployment = (row: typeof deployments.$inferSelect): Deployment => ({
+const deploymentSelection = {
+	...getTableColumns(deployments),
+	environmentName: environments.name,
+	environmentSlug: environments.slug,
+};
+
+const mapDeployment = (
+	row: typeof deployments.$inferSelect & { environmentName?: string | null; environmentSlug?: string | null },
+): Deployment => ({
 	id: row.id,
 	projectId: row.projectId,
 	serverId: row.serverId ?? null,
@@ -20,6 +29,9 @@ const mapDeployment = (row: typeof deployments.$inferSelect): Deployment => ({
 	commitSha: row.commitSha,
 	replicas: row.replicas,
 	environment: row.environment,
+	environmentId: row.environmentId,
+	environmentName: row.environmentName ?? null,
+	environmentSlug: row.environmentSlug ?? null,
 	failureReason: row.failureReason,
 	clearCache: Boolean(row.clearCache),
 	finishedAt: row.finishedAt ? formatTimestamp(row.finishedAt) : null,
@@ -27,9 +39,35 @@ const mapDeployment = (row: typeof deployments.$inferSelect): Deployment => ({
 	updatedAt: formatTimestamp(row.updatedAt),
 });
 
+type Db = Awaited<ReturnType<typeof getDb>>;
+
+const deploymentQuery = (db: Db) =>
+	db
+		.select(deploymentSelection)
+		.from(deployments)
+		.leftJoin(environments, eq(deployments.environmentId, environments.id));
+
+const resolveEnvironmentForCreate = async (
+	input: CreateDeploymentInput,
+): Promise<{ id: string | null; slug: string | null }> => {
+	if (input.environmentId?.trim()) {
+		const env = await getEnvironmentById(input.environmentId.trim());
+		if (!env) throw new EnvironmentValidationError("Deployment environment not found");
+		if (input.projectId && env.projectId !== input.projectId) {
+			throw new EnvironmentValidationError("Deployment environment does not belong to this project");
+		}
+		return { id: env.id, slug: env.slug };
+	}
+	if (!input.projectId) return { id: null, slug: input.environment ?? null };
+	const slug = input.environment?.trim();
+	const id = await resolveEnvironmentIdForSlug(input.projectId, slug ?? "");
+	return { id, slug: slug || "production" };
+};
+
 export const createDeployment = async (input: CreateDeploymentInput): Promise<Deployment> => {
 	const id = randomUUID();
 	const timestamp = now();
+	const environment = await resolveEnvironmentForCreate(input);
 	const db = await getDb();
 	await db
 		.insert(deployments)
@@ -43,36 +81,27 @@ export const createDeployment = async (input: CreateDeploymentInput): Promise<De
 			routePath: `/apps/${id}`,
 			branch: input.branch ?? null,
 			commitSha: input.commitSha ?? null,
-			environment: input.environment ?? null,
+			environment: environment.slug,
+			environmentId: environment.id,
 			clearCache: !!input.clearCache,
 			createdAt: timestamp,
 			updatedAt: timestamp,
 		})
 		.execute();
-	const [row] = await db.select().from(deployments).where(eq(deployments.id, id)).execute();
+	const [row] = await deploymentQuery(db).where(eq(deployments.id, id)).limit(1).execute();
 	return mapDeployment(row);
 };
 
 export const listDeployments = async (projectId?: string, offset = 0, limit = 50): Promise<Deployment[]> => {
 	const db = await getDb();
-	const rows = projectId
-		? await db
-				.select()
-				.from(deployments)
-				.where(eq(deployments.projectId, projectId))
-				.orderBy(desc(deployments.createdAt))
-				.limit(limit)
-				.offset(offset)
-				.execute()
-		: await db.select().from(deployments).orderBy(desc(deployments.createdAt)).limit(limit).offset(offset).execute();
+	const query = projectId ? deploymentQuery(db).where(eq(deployments.projectId, projectId)) : deploymentQuery(db);
+	const rows = await query.orderBy(desc(deployments.createdAt)).limit(limit).offset(offset).execute();
 	return rows.map(mapDeployment);
 };
 
 export const getLatestRunningDeployment = async (projectId: string): Promise<Deployment | null> => {
 	const db = await getDb();
-	const [row] = await db
-		.select()
-		.from(deployments)
+	const [row] = await deploymentQuery(db)
 		.where(and(eq(deployments.projectId, projectId), eq(deployments.status, "running")))
 		.orderBy(desc(deployments.createdAt))
 		.limit(1)
@@ -90,7 +119,7 @@ export const countDeployments = async (projectId?: string): Promise<number> => {
 
 export const getDeploymentById = async (id: string): Promise<Deployment | null> => {
 	const db = await getDb();
-	const [row] = await db.select().from(deployments).where(eq(deployments.id, id)).execute();
+	const [row] = await deploymentQuery(db).where(eq(deployments.id, id)).limit(1).execute();
 	return row ? mapDeployment(row) : null;
 };
 

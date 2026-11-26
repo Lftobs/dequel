@@ -8,6 +8,7 @@ import type { EnvironmentVariable } from "../../types";
 import { setDbProvider } from "../../db/db-provider";
 import * as schema from "../../db/schema";
 import { createTestPool, truncateAllTables } from "../../db/test-helper";
+import { getOrCreateProductionEnvironment } from "../../db/repo/environments";
 import { listEnvironmentVariables, listEnvironmentVariablesForDeploy } from "../../db/repo/env-vars";
 import {
 	ensureComposeVariables,
@@ -140,18 +141,19 @@ describe("ensureComposeVariables", () => {
 	it("seeds compose-defined variables and blocks until required values are set", async () => {
 		const dir = await setupWorkspace(COMPOSE_TEXT);
 		try {
-			const created: EnvironmentVariable[] = await listEnvironmentVariables("proj-cv", "production");
+			const prod = await getOrCreateProductionEnvironment("proj-cv");
+			const created: EnvironmentVariable[] = await listEnvironmentVariables("proj-cv", prod.id);
 			expect(created).toHaveLength(0);
 			await expect(
 				ensureComposeVariables({
 					workspacePath: dir,
 					projectId: "proj-cv",
-					environment: "production",
+					environmentId: prod.id,
 					providedRows: [{ key: "DATABASE_URL", value: "postgres://db", scope: "both" }],
 					onLog: async () => {},
 				}),
 			).rejects.toThrow(/BUILD_TOKEN/);
-			const rows = await listEnvironmentVariablesForDeploy("proj-cv", "production");
+			const rows = await listEnvironmentVariablesForDeploy("proj-cv", prod.id);
 			const byKey = new Map(rows.map((r) => [r.key, r]));
 			expect(byKey.get("LOG_LEVEL")?.value).toBe("info");
 			expect(byKey.get("TOKEN")).toBeDefined();
@@ -165,15 +167,35 @@ describe("ensureComposeVariables", () => {
 	it("blocks the build when a required variable has no value", async () => {
 		const dir = await setupWorkspace(COMPOSE_TEXT);
 		try {
+			const prod = await getOrCreateProductionEnvironment("proj-cv");
 			await expect(
 				ensureComposeVariables({
 					workspacePath: dir,
 					projectId: "proj-cv",
-					environment: "production",
+					environmentId: prod.id,
 					providedRows: [],
 					onLog: async () => {},
 				}),
 			).rejects.toThrow(/Missing required env variables: DATABASE_URL, BUILD_TOKEN/);
+		} finally {
+			await rm(dir, { recursive: true, force: true });
+		}
+	});
+
+	it("defaults to the production environment when no environment id is given", async () => {
+		const dir = await setupWorkspace(COMPOSE_TEXT);
+		try {
+			await expect(
+				ensureComposeVariables({
+					workspacePath: dir,
+					projectId: "proj-cv",
+					providedRows: [],
+					onLog: async () => {},
+				}),
+			).rejects.toThrow(/Missing required env variables: DATABASE_URL, BUILD_TOKEN/);
+			const prod = await getOrCreateProductionEnvironment("proj-cv");
+			const rows = await listEnvironmentVariablesForDeploy("proj-cv", prod.id);
+			expect(rows.map((r) => r.key)).toContain("DATABASE_URL");
 		} finally {
 			await rm(dir, { recursive: true, force: true });
 		}
@@ -189,10 +211,11 @@ describe("ensureComposeVariables", () => {
 		].join("\n");
 		const dir = await setupWorkspace(compose);
 		try {
+			const prod = await getOrCreateProductionEnvironment("proj-cv");
 			const envMap = await ensureComposeVariables({
 				workspacePath: dir,
 				projectId: "proj-cv",
-				environment: "production",
+				environmentId: prod.id,
 				providedRows: [{ key: "NEED", value: "provided", scope: "both" }],
 				onLog: async () => {},
 			});
@@ -208,17 +231,18 @@ describe("ensureComposeVariables", () => {
 	it("does not overwrite existing values when re-seeding", async () => {
 		const dir = await setupWorkspace(COMPOSE_TEXT);
 		try {
+			const prod = await getOrCreateProductionEnvironment("proj-cv");
 			await ensureComposeVariables({
 				workspacePath: dir,
 				projectId: "proj-cv",
-				environment: "production",
+				environmentId: prod.id,
 				providedRows: [
 					{ key: "DATABASE_URL", value: "postgres://db", scope: "both" },
 					{ key: "BUILD_TOKEN", value: "tok", scope: "both" },
 				],
 				onLog: async () => {},
 			});
-			const rows = await listEnvironmentVariables("proj-cv", "production");
+			const rows = await listEnvironmentVariables("proj-cv", prod.id);
 			const byKey = new Map(rows.map((r) => [r.key, r]));
 			expect(byKey.get("DATABASE_URL")).toBeDefined();
 			expect(byKey.get("BUILD_TOKEN")).toBeDefined();

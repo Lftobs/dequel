@@ -131,6 +131,7 @@ mock.module(fileUrl("../../db/repo"), () => ({
 	ensureLocalServer: mock(() => Promise.resolve()),
 	updateDeploymentStatus: mock(() => Promise.resolve()),
 	listEnvironmentVariablesForDeploy: mock(() => Promise.resolve(mockListEnvVarsResult)),
+	resolveDeploymentEnvironmentId: mock(() => Promise.resolve("env-prod-1")),
 	listDomains: mock(() => Promise.resolve([])),
 	updateDomainValidation: mock(() => Promise.resolve()),
 	getDomainSecrets: mock(() => Promise.resolve({ certificate: null, certificateKey: null, basicAuthPassword: null })),

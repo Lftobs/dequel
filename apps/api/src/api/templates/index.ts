@@ -25,6 +25,10 @@ interface TemplateRepo {
 export interface TemplateRouteOverrides {
 	repo?: TemplateRepo;
 	resolveServerId?: (preferred?: string | null, exclude?: string | null, modes?: string[]) => Promise<string>;
+	resolveEnvironmentId?: (
+		projectId: string,
+		input: { environmentId?: unknown; environment?: unknown },
+	) => Promise<string>;
 	enqueue?: (deploymentId: string) => void;
 	workspaceRoot?: string;
 }
@@ -34,6 +38,8 @@ type DeployBody = {
 	description?: unknown;
 	serverId?: unknown;
 	values?: unknown;
+	environmentId?: unknown;
+	environment?: unknown;
 };
 
 const isObjectType = (value: unknown): value is Record<string, unknown> =>
@@ -75,6 +81,26 @@ export const createTemplateRoutes = (overrides?: TemplateRouteOverrides): Elysia
 		if (overrides?.enqueue) return overrides.enqueue(deploymentId);
 		const { orchestrator } = await import("../../orchestrator");
 		orchestrator.enqueue(deploymentId);
+	};
+
+	const resolveEnvironment = async (
+		projectId: string,
+		input: { environmentId?: unknown; environment?: unknown },
+	): Promise<string> => {
+		if (overrides?.resolveEnvironmentId) return overrides.resolveEnvironmentId(projectId, input);
+		const { EnvironmentValidationError, resolveRequestedEnvironmentId } = await import("../../db/repo/environments");
+		try {
+			const environmentId = await resolveRequestedEnvironmentId({
+				projectId,
+				environmentId: typeof input.environmentId === "string" ? input.environmentId : null,
+				environment: typeof input.environment === "string" ? input.environment : null,
+			});
+			if (environmentId) return environmentId;
+		} catch (error) {
+			if (error instanceof EnvironmentValidationError) throw error;
+			throw new Error("Failed to resolve deployment environment");
+		}
+		throw new Error("Failed to resolve deployment environment");
 	};
 
 	const uploadsDir = async (): Promise<string> => {
@@ -165,19 +191,25 @@ export const createTemplateRoutes = (overrides?: TemplateRouteOverrides): Elysia
 				composePort: template.port,
 			});
 
+			let environmentId: string;
 			try {
+				environmentId = await resolveEnvironment(project.id, input);
 				for (const v of rendered.vars) {
 					await repo.createEnvironmentVariable({
 						projectId: project.id,
 						key: v.key,
 						value: v.value,
-						environment: "production",
+						environmentId,
 					});
 				}
 			} catch (error) {
 				const cleanupFn = repo.deleteProjectCascade ?? (await import("../../db/repo")).deleteProjectCascade;
 				if (cleanupFn) {
 					await cleanupFn(project.id).catch(() => {});
+				}
+				if (error instanceof (await import("../../db/repo/environments")).EnvironmentValidationError) {
+					set.status = 400;
+					return fail(error.message);
 				}
 				set.status = 500;
 				return fail(error instanceof Error ? error.message : "Failed to store template variables");
@@ -190,7 +222,7 @@ export const createTemplateRoutes = (overrides?: TemplateRouteOverrides): Elysia
 					serverId,
 					sourceType: "upload",
 					sourceRef: archivePath,
-					environment: "production",
+					environmentId,
 				});
 			} catch (error) {
 				const cleanupFn = repo.deleteProjectCascade ?? (await import("../../db/repo")).deleteProjectCascade;

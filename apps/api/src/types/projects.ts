@@ -108,6 +108,7 @@ export interface EnvironmentVariable {
 	key: string;
 	value: string;
 	environment: string;
+	environmentId: string | null;
 	scope: EnvVarScope;
 	createdAt: string;
 	updatedAt: string;
@@ -118,6 +119,7 @@ export interface CreateEnvironmentVariableInput {
 	key: string;
 	value: string;
 	environment?: string;
+	environmentId?: string;
 	scope?: EnvVarScope;
 }
 

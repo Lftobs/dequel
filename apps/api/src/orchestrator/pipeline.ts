@@ -16,6 +16,7 @@ import {
 	listVolumes,
 	recordDeploymentCancellation,
 	recordDeploymentFailure,
+	resolveDeploymentEnvironmentId,
 	updateDeploymentCommitSha,
 	updateDeploymentStatus,
 } from "../db/repo";
@@ -252,6 +253,9 @@ export class PipelineOrchestrator {
 					? await (await import("../db/repo/registries")).findRegistryForImage(deployment.sourceRef)
 					: null);
 			await ensureRegistryLogin(registryId, targetServer, async (line) => emitLog(deploymentId, "build", line));
+			const environmentId = deployment.projectId
+				? await resolveDeploymentEnvironmentId(deployment.projectId, deployment.environmentId)
+				: null;
 
 			if (deployment.sourceType !== "image") {
 				await updateDeploymentStatus(deploymentId, "building", { failureReason: null });
@@ -291,14 +295,14 @@ export class PipelineOrchestrator {
 				await emitLog(deploymentId, "build", `Source prepared at: ${workspacePath}`);
 				const cacheKey = deployment.projectId || deploymentId;
 				const envVarRows = deployment.projectId
-					? await listEnvironmentVariablesForDeploy(deployment.projectId, deployment.environment ?? "production")
+					? await listEnvironmentVariablesForDeploy(deployment.projectId, environmentId ?? undefined)
 					: [];
 				if (project?.buildType === "compose") {
 					const envMap = await ensureComposeVariables({
 						workspacePath,
 						sourceDir: project?.sourceDir,
 						projectId: deployment.projectId ?? "",
-						environment: deployment.environment ?? "production",
+						environmentId: environmentId ?? undefined,
 						providedRows: envVarRows,
 						onLog: async (line) => {
 							await emitLog(deploymentId, "build", line);
@@ -378,7 +382,7 @@ export class PipelineOrchestrator {
 			let envVars: Record<string, string> | undefined;
 			let envVarRows: { key: string; value: string; scope: string }[] = [];
 			if (deployment.projectId) {
-				const rows = await listEnvironmentVariablesForDeploy(deployment.projectId, deployment.environment ?? undefined);
+				const rows = await listEnvironmentVariablesForDeploy(deployment.projectId, environmentId ?? undefined);
 				if (rows.length > 0) {
 					envVarRows = rows;
 					envVars = {};
@@ -634,9 +638,10 @@ export class PipelineOrchestrator {
 			}
 
 			let envVars: Record<string, string> | undefined;
-			const vars = (await listEnvironmentVariablesForDeploy(target.projectId, target.environment ?? undefined)).filter(
-				(v) => v.scope !== "build",
-			);
+			const rollbackEnvironmentId = await resolveDeploymentEnvironmentId(target.projectId, target.environmentId);
+			const vars = (
+				await listEnvironmentVariablesForDeploy(target.projectId, rollbackEnvironmentId ?? undefined)
+			).filter((v) => v.scope !== "build");
 			if (vars.length > 0) {
 				envVars = {};
 				for (const v of vars) envVars[v.key] = v.value;

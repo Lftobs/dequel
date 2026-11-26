@@ -8,7 +8,10 @@ let buildShouldFail = false;
 beforeEach(() => {
 	cleanupFailedDeploymentCalled = false;
 	buildShouldFail = false;
+	envVarLookupScopes = [];
 });
+
+let envVarLookupScopes: (string | undefined)[] = [];
 
 const mockDb = {
 	getDeploymentById: mock(() =>
@@ -22,6 +25,7 @@ const mockDb = {
 			commitSha: null,
 			clearCache: false,
 			environment: null,
+			environmentId: null,
 			imageTag: null,
 			containerName: null,
 		}),
@@ -48,7 +52,11 @@ const mockDb = {
 	getProjectGithubToken: mock(() => Promise.resolve(null)),
 	getProjectGitToken: mock(() => Promise.resolve(null)),
 	getDomainSecrets: mock(() => Promise.resolve({ certificate: null, certificateKey: null, basicAuthPassword: null })),
-	listEnvironmentVariablesForDeploy: mock(() => Promise.resolve([])),
+	listEnvironmentVariablesForDeploy: mock((_projectId: string, environmentId?: string) => {
+		envVarLookupScopes.push(environmentId);
+		return Promise.resolve([]);
+	}),
+	resolveDeploymentEnvironmentId: mock(() => Promise.resolve("env-prod-1")),
 	listVolumes: mock(() => Promise.resolve([])),
 	listDeployments: mock(() => Promise.resolve([])),
 	listProjectEvents: mock(() => Promise.resolve([])),
@@ -153,5 +161,13 @@ describe("runDeployment cleanup behavior", () => {
 		await (orchestrator as any).runDeployment("dep-1");
 
 		expect(cleanupFailedDeploymentCalled).toBe(true);
+	});
+
+	it("falls back to the production environment for legacy rows with a null environment id", async () => {
+		const orchestrator = new PipelineOrchestrator();
+		await (orchestrator as any).runDeployment("dep-1");
+
+		expect(envVarLookupScopes.length).toBeGreaterThan(0);
+		expect(envVarLookupScopes.every((scope) => scope === "env-prod-1")).toBe(true);
 	});
 });
