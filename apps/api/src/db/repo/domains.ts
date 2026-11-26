@@ -1,13 +1,22 @@
 import { randomUUID } from "node:crypto";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq, getTableColumns } from "drizzle-orm";
 import type { CreateDomainInput, Domain, DomainTlsMode, DomainValidationStatus, SslStatus } from "../../types";
 import { config } from "../../utils/config";
 import { decryptValue, encryptValue } from "../../utils/crypto";
 import { getDb } from "../db-provider";
-import { domains } from "../schema";
+import { domains, environments } from "../schema";
+import { EnvironmentValidationError, getEnvironmentById } from "./environments";
 import { getRowsAffected, now } from "./helpers";
 
-const mapDomain = (row: typeof domains.$inferSelect): Domain => ({
+const domainSelection = {
+	...getTableColumns(domains),
+	environmentName: environments.name,
+	environmentSlug: environments.slug,
+};
+
+const mapDomain = (
+	row: typeof domains.$inferSelect & { environmentName?: string | null; environmentSlug?: string | null },
+): Domain => ({
 	id: row.id,
 	projectId: row.projectId,
 	domain: row.domain,
@@ -28,13 +37,33 @@ const mapDomain = (row: typeof domains.$inferSelect): Domain => ({
 	pathPrefix: row.pathPrefix ?? null,
 	stripPrefix: Boolean(row.stripPrefix),
 	rawSnippet: row.rawSnippet ?? null,
+	environmentId: row.environmentId ?? null,
+	environmentName: row.environmentName ?? null,
+	environmentSlug: row.environmentSlug ?? null,
 	createdAt: row.createdAt.toISOString(),
 	updatedAt: row.updatedAt.toISOString(),
 });
 
+type Db = Awaited<ReturnType<typeof getDb>>;
+
+const domainQuery = (db: Db) =>
+	db.select(domainSelection).from(domains).leftJoin(environments, eq(domains.environmentId, environments.id));
+
+const resolveEnvironmentForCreate = async (input: CreateDomainInput): Promise<string | null> => {
+	const environmentId = input.environmentId?.trim();
+	if (!environmentId) return null;
+	const env = await getEnvironmentById(environmentId);
+	if (!env) throw new EnvironmentValidationError("Domain environment not found");
+	if (env.projectId !== input.projectId) {
+		throw new EnvironmentValidationError("Domain environment does not belong to this project");
+	}
+	return env.id;
+};
+
 export const createDomain = async (input: CreateDomainInput): Promise<Domain> => {
 	const id = randomUUID();
 	const timestamp = now();
+	const environmentId = await resolveEnvironmentForCreate(input);
 	const db = await getDb();
 	const keyEnc = input.certificateKey ? encryptValue(input.certificateKey, config.envEncryptionKey) : null;
 	const passEnc = input.basicAuthPassword ? encryptValue(input.basicAuthPassword, config.envEncryptionKey) : null;
@@ -66,28 +95,28 @@ export const createDomain = async (input: CreateDomainInput): Promise<Domain> =>
 			pathPrefix: input.pathPrefix ?? null,
 			stripPrefix: input.stripPrefix ?? false,
 			rawSnippet: input.rawSnippet ?? null,
+			environmentId,
 			createdAt: timestamp,
 			updatedAt: timestamp,
 		})
 		.execute();
-	const [row] = await db.select().from(domains).where(eq(domains.id, id)).execute();
+	const [row] = await domainQuery(db).where(eq(domains.id, id)).limit(1).execute();
 	return mapDomain(row);
 };
 
-export const listDomains = async (projectId: string): Promise<Domain[]> => {
+export const listDomains = async (projectId: string, environmentId?: string): Promise<Domain[]> => {
 	const db = await getDb();
-	const rows = await db
-		.select()
-		.from(domains)
-		.where(eq(domains.projectId, projectId))
-		.orderBy(desc(domains.createdAt))
-		.execute();
+	const scope =
+		environmentId !== undefined
+			? and(eq(domains.projectId, projectId), eq(domains.environmentId, environmentId))
+			: eq(domains.projectId, projectId);
+	const rows = await domainQuery(db).where(scope).orderBy(desc(domains.createdAt)).execute();
 	return rows.map(mapDomain);
 };
 
 export const getDomainById = async (id: string): Promise<Domain | null> => {
 	const db = await getDb();
-	const [row] = await db.select().from(domains).where(eq(domains.id, id)).execute();
+	const [row] = await domainQuery(db).where(eq(domains.id, id)).limit(1).execute();
 	return row ? mapDomain(row) : null;
 };
 
@@ -139,6 +168,19 @@ export const updateDomainSettings = async (id: string, patch: Partial<CreateDoma
 	const db = await getDb();
 	const result = await db.update(domains).set(updates).where(eq(domains.id, id)).execute();
 	if (getRowsAffected(result) === 0) return null;
+	return getDomainById(id);
+};
+
+export const updateDomainEnvironment = async (id: string, environmentId: string): Promise<Domain | null> => {
+	const env = await getEnvironmentById(environmentId.trim());
+	if (!env) throw new EnvironmentValidationError("Domain environment not found");
+	const db = await getDb();
+	const [domain] = await db.select({ projectId: domains.projectId }).from(domains).where(eq(domains.id, id)).execute();
+	if (!domain) return null;
+	if (domain.projectId !== env.projectId) {
+		throw new EnvironmentValidationError("Domain environment does not belong to this project");
+	}
+	await db.update(domains).set({ environmentId: env.id, updatedAt: now() }).where(eq(domains.id, id)).execute();
 	return getDomainById(id);
 };
 

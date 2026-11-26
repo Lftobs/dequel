@@ -3,14 +3,36 @@ import { Elysia } from "elysia";
 import {
 	createDomain,
 	deleteDomain,
+	EnvironmentValidationError,
 	getDomainById,
 	getProjectById,
 	listDomains,
+	resolveRequestedEnvironmentId,
+	updateDomainEnvironment,
 	updateDomainSettings,
 	updateDomainValidation,
 } from "../../db/repo";
 import { isPort, SERVICE_NAME_RE } from "../../utils/validate";
 import { created, fail, ok } from "../response";
+
+const readScopeParams = (query: unknown) => {
+	const input = (typeof query === "object" && query !== null ? query : {}) as Record<string, unknown>;
+	return {
+		environmentId: typeof input.environmentId === "string" ? input.environmentId.trim() : "",
+		environment: typeof input.environment === "string" ? input.environment.trim() : "",
+	};
+};
+
+const resolveListScope = async (projectId: string, query: unknown): Promise<string | undefined> => {
+	const scope = readScopeParams(query);
+	if (scope.environmentId) {
+		return (await resolveRequestedEnvironmentId({ projectId, environmentId: scope.environmentId })) ?? undefined;
+	}
+	if (scope.environment) {
+		return (await resolveRequestedEnvironmentId({ projectId, environment: scope.environment })) ?? undefined;
+	}
+	return undefined;
+};
 
 const PRIVATE_IP_RANGES = [
 	/^10\./,
@@ -50,7 +72,18 @@ const checkTls = async (domain: string): Promise<boolean> => {
 };
 
 export const domainsRoutes = new Elysia()
-	.get("/projects/:id/domains", async ({ params }) => ok(await listDomains(params.id)))
+	.get("/projects/:id/domains", async ({ params, query, set }: any) => {
+		try {
+			const environmentId = await resolveListScope(params.id, query);
+			return ok(await listDomains(params.id, environmentId));
+		} catch (error) {
+			if (error instanceof EnvironmentValidationError) {
+				set.status = 400;
+				return fail(error.message);
+			}
+			throw error;
+		}
+	})
 	.get("/projects/:id/domains/status", async ({ params, set }) => {
 		const project = await getProjectById(params.id);
 		if (!project) {
@@ -98,10 +131,25 @@ export const domainsRoutes = new Elysia()
 			set.status = 400;
 			return fail("basicAuthPassword is required when basicAuthUser is set");
 		}
+		let environmentId: string | null;
+		try {
+			environmentId = await resolveRequestedEnvironmentId({
+				projectId: params.id,
+				environmentId: typeof body?.environmentId === "string" ? body.environmentId.trim() : undefined,
+				environment: typeof body?.environment === "string" ? body.environment.trim() : undefined,
+			});
+		} catch (error) {
+			if (error instanceof EnvironmentValidationError) {
+				set.status = 400;
+				return fail(error.message);
+			}
+			throw error;
+		}
 		const domain = await createDomain({
 			projectId: params.id,
 			domain: body.domain,
 			type: body.type ?? "custom",
+			environmentId,
 			targetService: body.targetService || null,
 			targetPort,
 			cloudflareProxied: Boolean(body.cloudflareProxied),
@@ -182,6 +230,24 @@ export const domainsRoutes = new Elysia()
 			if (!isPort(port)) {
 				set.status = 400;
 				return fail("targetPort must be an integer between 1 and 65535");
+			}
+		}
+		const patchEnvironmentId = typeof body?.environmentId === "string" ? body.environmentId.trim() : "";
+		const patchEnvironmentSlug = typeof body?.environment === "string" ? body.environment.trim() : "";
+		if (patchEnvironmentId || patchEnvironmentSlug) {
+			try {
+				const environmentId = await resolveRequestedEnvironmentId({
+					projectId: existing.projectId,
+					environmentId: patchEnvironmentId || undefined,
+					environment: patchEnvironmentSlug || undefined,
+				});
+				if (environmentId) await updateDomainEnvironment(id, environmentId);
+			} catch (error) {
+				if (error instanceof EnvironmentValidationError) {
+					set.status = 400;
+					return fail(error.message);
+				}
+				throw error;
 			}
 		}
 		const updated = await updateDomainSettings(id, {

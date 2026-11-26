@@ -24,6 +24,9 @@ export interface Domain {
 	pathPrefix: string | null;
 	stripPrefix: boolean;
 	rawSnippet: string | null;
+	environmentId: string | null;
+	environmentName: string | null;
+	environmentSlug: string | null;
 	createdAt: string;
 	updatedAt: string;
 }
@@ -32,6 +35,7 @@ export interface CreateDomainInput {
 	projectId: string;
 	domain: string;
 	type: DomainType;
+	environmentId?: string | null;
 	targetService?: string | null;
 	targetPort?: number | null;
 	cloudflareProxied?: boolean;

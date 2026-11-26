@@ -85,6 +85,7 @@ export {
 	getDomainById,
 	getDomainSecrets,
 	listDomains,
+	updateDomainEnvironment,
 	updateDomainSettings,
 	updateDomainSslStatus,
 	updateDomainValidation,
