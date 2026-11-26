@@ -11,6 +11,7 @@ import { databasesRoutes } from "./databases";
 import { deploymentsRoutes } from "./deployments";
 import { domainsRoutes } from "./domains";
 import { envVarsRoutes } from "./env-vars";
+import { environmentsRoutes } from "./environments";
 import { githubRoutes } from "./github";
 import { healthRoutes } from "./health";
 import { notificationsRoutes } from "./notifications";
@@ -76,6 +77,7 @@ export const apiRoutes = new Elysia({
 	.use(notificationsRoutes)
 	.use(templateRoutes)
 	.use(deploymentsRoutes)
+	.use(environmentsRoutes)
 	.use(envVarsRoutes)
 	.use(sharedEnvVarsRoutes)
 	.use(sharedEnvLinksRoutes)

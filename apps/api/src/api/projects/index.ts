@@ -7,6 +7,7 @@ import {
 	deleteProjectCascade,
 	getProjectById,
 	getServerById,
+	listEnvironmentsByProject,
 	listProjects,
 	updateProject,
 } from "../../db/repo";
@@ -58,7 +59,7 @@ export const projectsRoutes = new Elysia()
 			set.status = 404;
 			return fail("Project not found");
 		}
-		return ok(project);
+		return ok({ ...project, environments: await listEnvironmentsByProject(id) });
 	})
 	.post("/projects", async ({ body, request, set }: any) => {
 		if (!body?.name) {

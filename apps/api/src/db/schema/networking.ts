@@ -1,4 +1,5 @@
 import { boolean, foreignKey, integer, jsonb, pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { environments } from "./environments";
 import { projects } from "./projects";
 
 export const domains = pgTable(
@@ -29,10 +30,14 @@ export const domains = pgTable(
 		pathPrefix: text("path_prefix"),
 		stripPrefix: boolean("strip_prefix").notNull().default(false),
 		rawSnippet: text("raw_snippet"),
+		environmentId: text("environment_id"),
 		createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 		updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 	},
-	(table) => [foreignKey({ columns: [table.projectId], foreignColumns: [projects.id], onDelete: "cascade" })],
+	(table) => [
+		foreignKey({ columns: [table.projectId], foreignColumns: [projects.id], onDelete: "cascade" }),
+		foreignKey({ columns: [table.environmentId], foreignColumns: [environments.id], onDelete: "cascade" }),
+	],
 );
 
 export const routes = pgTable(

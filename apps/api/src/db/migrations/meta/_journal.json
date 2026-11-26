@@ -127,6 +127,13 @@
       "when": 1795656692407,
       "tag": "0041_wave1_platform",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1793300000000,
+      "tag": "0042_wave2_environments",
+      "breakpoints": true
     }
   ]
 }

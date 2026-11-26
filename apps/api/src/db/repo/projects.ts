@@ -15,6 +15,7 @@ import {
 	scalingPolicies,
 	volumes,
 } from "../schema";
+import { getOrCreateProductionEnvironment } from "./environments";
 import { formatTimestamp, getRowsAffected, now } from "./helpers";
 
 export interface ProjectCleanupInfo {
@@ -145,6 +146,7 @@ export const createProject = async (input: CreateProjectInput): Promise<Project>
 			updatedAt: timestamp,
 		})
 		.execute();
+	await getOrCreateProductionEnvironment(id);
 	const [row] = await db.select().from(projects).where(eq(projects.id, id)).execute();
 	return mapProject(row);
 };

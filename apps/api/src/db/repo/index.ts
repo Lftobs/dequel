@@ -1,4 +1,5 @@
 export type { Route } from "../../types";
+export type { Environment, EnvironmentWithCounts } from "../../types/environments";
 export {
 	acknowledgeAgentJob,
 	cancelAgentJobsByDeploymentId,
@@ -26,7 +27,6 @@ export {
 	validateApiKey,
 } from "./api-keys";
 export { countAuditLogs, createAuditLog, listAuditLogs } from "./audit-logs";
-
 export {
 	createDatabase,
 	deleteDatabase,
@@ -99,6 +99,19 @@ export {
 	seedComposeEnvVars,
 	updateEnvironmentVariable,
 } from "./env-vars";
+export {
+	createEnvironment,
+	deleteEnvironment,
+	ENVIRONMENT_SLUG_PATTERN,
+	EnvironmentValidationError,
+	getEnvironmentById,
+	getOrCreateProductionEnvironment,
+	listEnvironmentsByProject,
+	PRODUCTION_ENVIRONMENT_SLUG,
+	ProductionEnvironmentError,
+	resolveEnvironmentIdForSlug,
+	updateEnvironment,
+} from "./environments";
 export { getGithubIntegration, setGithubIntegration } from "./github";
 export {
 	createGithubSession,

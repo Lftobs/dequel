@@ -1,4 +1,5 @@
 import { foreignKey, index, jsonb, pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { environments } from "./environments";
 import { projects } from "./projects";
 
 export const environmentVariables = pgTable(
@@ -12,12 +13,14 @@ export const environmentVariables = pgTable(
 		valueIv: text("value_iv"),
 		valueTag: text("value_tag"),
 		environment: text().notNull().default("production"),
+		environmentId: text("environment_id"),
 		scope: text().notNull().default("both"),
 		createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 		updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 	},
 	(table) => [
 		foreignKey({ columns: [table.projectId], foreignColumns: [projects.id], onDelete: "cascade" }),
+		foreignKey({ columns: [table.environmentId], foreignColumns: [environments.id], onDelete: "cascade" }),
 		index("idx_env_vars_project").on(table.projectId, table.environment),
 	],
 );

@@ -5,6 +5,7 @@ import { config } from "../../utils/config";
 import { decryptValue, encryptValue } from "../../utils/crypto";
 import { getDb } from "../db-provider";
 import { environmentVariables } from "../schema";
+import { resolveEnvironmentIdForSlug } from "./environments";
 import { getRowsAffected, now } from "./helpers";
 
 const mapEnvVar = (row: typeof environmentVariables.$inferSelect): EnvironmentVariable => ({
@@ -24,6 +25,7 @@ export const createEnvironmentVariable = async (
 	const id = randomUUID();
 	const timestamp = now();
 	const env = input.environment ?? "production";
+	const environmentId = await resolveEnvironmentIdForSlug(input.projectId, env);
 	const encrypted = encryptValue(input.value, config.envEncryptionKey);
 	const db = await getDb();
 	await db
@@ -37,6 +39,7 @@ export const createEnvironmentVariable = async (
 			valueIv: encrypted.iv,
 			valueTag: encrypted.tag,
 			environment: env,
+			environmentId,
 			scope: input.scope ?? "both",
 			createdAt: timestamp,
 			updatedAt: timestamp,

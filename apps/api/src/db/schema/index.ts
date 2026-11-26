@@ -3,6 +3,7 @@ export * from "./auth";
 export * from "./databases";
 export * from "./deployments";
 export * from "./diagnostics";
+export * from "./environments";
 export * from "./env-vars";
 export * from "./networking";
 export * from "./notifications";
