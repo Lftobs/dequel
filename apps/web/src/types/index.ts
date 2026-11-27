@@ -144,7 +144,6 @@ export interface Deployment {
 	branch: string | null;
 	commitSha: string | null;
 	replicas: number;
-	environment: string | null;
 	environmentId: string | null;
 	environmentName: string | null;
 	environmentSlug: string | null;

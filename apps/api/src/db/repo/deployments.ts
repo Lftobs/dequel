@@ -28,7 +28,6 @@ const mapDeployment = (
 	branch: row.branch,
 	commitSha: row.commitSha,
 	replicas: row.replicas,
-	environment: row.environment,
 	environmentId: row.environmentId,
 	environmentName: row.environmentName ?? null,
 	environmentSlug: row.environmentSlug ?? null,
@@ -47,27 +46,23 @@ const deploymentQuery = (db: Db) =>
 		.from(deployments)
 		.leftJoin(environments, eq(deployments.environmentId, environments.id));
 
-const resolveEnvironmentForCreate = async (
-	input: CreateDeploymentInput,
-): Promise<{ id: string | null; slug: string | null }> => {
+const resolveEnvironmentForCreate = async (input: CreateDeploymentInput): Promise<string | null> => {
 	if (input.environmentId?.trim()) {
 		const env = await getEnvironmentById(input.environmentId.trim());
 		if (!env) throw new EnvironmentValidationError("Deployment environment not found");
 		if (input.projectId && env.projectId !== input.projectId) {
 			throw new EnvironmentValidationError("Deployment environment does not belong to this project");
 		}
-		return { id: env.id, slug: env.slug };
+		return env.id;
 	}
-	if (!input.projectId) return { id: null, slug: input.environment ?? null };
-	const slug = input.environment?.trim();
-	const id = await resolveEnvironmentIdForSlug(input.projectId, slug ?? "");
-	return { id, slug: slug || "production" };
+	if (!input.projectId) return null;
+	return resolveEnvironmentIdForSlug(input.projectId, input.environment?.trim() ?? "");
 };
 
 export const createDeployment = async (input: CreateDeploymentInput): Promise<Deployment> => {
 	const id = randomUUID();
 	const timestamp = now();
-	const environment = await resolveEnvironmentForCreate(input);
+	const environmentId = await resolveEnvironmentForCreate(input);
 	const db = await getDb();
 	await db
 		.insert(deployments)
@@ -81,8 +76,7 @@ export const createDeployment = async (input: CreateDeploymentInput): Promise<De
 			routePath: `/apps/${id}`,
 			branch: input.branch ?? null,
 			commitSha: input.commitSha ?? null,
-			environment: environment.slug,
-			environmentId: environment.id,
+			environmentId,
 			clearCache: !!input.clearCache,
 			createdAt: timestamp,
 			updatedAt: timestamp,

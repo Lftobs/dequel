@@ -16,7 +16,6 @@ export interface EnvironmentVariable {
 	projectId: string;
 	key: string;
 	value: string | null;
-	environment: string;
 	environmentId: string;
 	scope: EnvVarScope;
 	createdAt: string;

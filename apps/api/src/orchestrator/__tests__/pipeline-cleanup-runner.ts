@@ -24,7 +24,6 @@ const mockDb = {
 			status: "pending",
 			commitSha: null,
 			clearCache: false,
-			environment: null,
 			environmentId: null,
 			imageTag: null,
 			containerName: null,

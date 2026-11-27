@@ -109,7 +109,6 @@ export const deploymentsRoutes = new Elysia()
 			sourceRef,
 			branch: original.branch || project?.repoBranch || undefined,
 			environmentId: original.environmentId ?? undefined,
-			environment: original.environment || undefined,
 		});
 		const { dispatchDeployment } = await import("./dispatch");
 		await dispatchDeployment(deployment, project, server);

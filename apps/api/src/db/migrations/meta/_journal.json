@@ -134,6 +134,13 @@
       "when": 1793300000000,
       "tag": "0042_wave2_environments",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1795743092407,
+      "tag": "0043_wave2_drop_legacy_environment",
+      "breakpoints": true
     }
   ]
 }

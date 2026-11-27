@@ -30,8 +30,15 @@ const cleanup = async () => {
 };
 
 const applyMigrations = async () => {
-	const sql = await readFile(join(import.meta.dir, "../migrations/0042_wave2_environments.sql"), "utf8");
-	await pool.query(sql);
+	const legacyColumn = await pool.query(
+		`SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'deployments' AND column_name = 'environment'`,
+	);
+	if ((legacyColumn.rowCount ?? 0) > 0) {
+		const sql42 = await readFile(join(import.meta.dir, "../migrations/0042_wave2_environments.sql"), "utf8");
+		await pool.query(sql42);
+	}
+	const sql43 = await readFile(join(import.meta.dir, "../migrations/0043_wave2_drop_legacy_environment.sql"), "utf8");
+	await pool.query(sql43);
 };
 
 const seedProject = async () => {
@@ -80,9 +87,9 @@ try {
 	};
 
 	await pool.query(
-		`INSERT INTO deployments (id, project_id, source_type, source_ref, environment, environment_id, created_at, updated_at)
-		 VALUES ('dep-env-1', $1, 'git', 'main', 'production', $2, NOW(), NOW()),
-		        ('dep-env-2', $1, 'git', 'main', NULL, $2, NOW(), NOW())`,
+		`INSERT INTO deployments (id, project_id, source_type, source_ref, environment_id, created_at, updated_at)
+		 VALUES ('dep-env-1', $1, 'git', 'main', $2, NOW(), NOW()),
+		        ('dep-env-2', $1, 'git', 'main', $2, NOW(), NOW())`,
 		[SEED_PROJECT_ID, prod.id],
 	);
 
@@ -123,8 +130,8 @@ try {
 	results.update = { name: updated?.name, branch: updated?.branch, branchCleared: branchCleared?.branch };
 
 	await pool.query(
-		`INSERT INTO environment_variables (id, project_id, key, value, environment, environment_id, created_at, updated_at)
-		 VALUES ('envvar-env-1', $1, 'API_KEY', 'secret', 'staging-eu', $2, NOW(), NOW())`,
+		`INSERT INTO environment_variables (id, project_id, key, value, environment_id, created_at, updated_at)
+		 VALUES ('envvar-env-1', $1, 'API_KEY', 'secret', $2, NOW(), NOW())`,
 		[SEED_PROJECT_ID, named.id],
 	);
 	await pool.query(
@@ -162,8 +169,8 @@ try {
 	};
 
 	await pool.query(
-		`INSERT INTO deployments (id, project_id, source_type, source_ref, environment, environment_id, created_at, updated_at)
-		 VALUES ('dep-env-3', $1, 'git', 'main', 'production', $2, NOW(), NOW())`,
+		`INSERT INTO deployments (id, project_id, source_type, source_ref, environment_id, created_at, updated_at)
+		 VALUES ('dep-env-3', $1, 'git', 'main', $2, NOW(), NOW())`,
 		[SEED_PROJECT_ID, prod.id],
 	);
 

@@ -38,8 +38,18 @@ const cleanup = async () => {
 };
 
 const applyMigrations = async () => {
-	const sql = await readFile(join(import.meta.dir, "../../db/migrations/0042_wave2_environments.sql"), "utf8");
-	await pool.query(sql);
+	const legacyColumn = await pool.query(
+		`SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'deployments' AND column_name = 'environment'`,
+	);
+	if ((legacyColumn.rowCount ?? 0) > 0) {
+		const sql42 = await readFile(join(import.meta.dir, "../../db/migrations/0042_wave2_environments.sql"), "utf8");
+		await pool.query(sql42);
+	}
+	const sql43 = await readFile(
+		join(import.meta.dir, "../../db/migrations/0043_wave2_drop_legacy_environment.sql"),
+		"utf8",
+	);
+	await pool.query(sql43);
 };
 
 const trackDeployment = (deployment: { id: string }) => {
@@ -109,7 +119,6 @@ try {
 	const defaultRes = trackDeployment(await (await json(await postDeploymentForm(gitFields()))).data);
 	results.defaultProduction = {
 		environmentId: defaultRes.environmentId,
-		environmentText: defaultRes.environment,
 		environmentName: defaultRes.environmentName,
 		environmentSlug: defaultRes.environmentSlug,
 		matchesProduction: defaultRes.environmentId === production.id,
@@ -131,7 +140,6 @@ try {
 	results.environmentIdWins = {
 		environmentId: idWinsRes.environmentId,
 		matchesStaging: idWinsRes.environmentId === staging.id,
-		environmentText: idWinsRes.environment,
 	};
 
 	const crossProjectRes = await postDeploymentForm(gitFields({ environmentId: otherProduction.id }));
@@ -152,7 +160,6 @@ try {
 	);
 	results.projectlessDeploy = {
 		environmentId: orphanRes.environmentId,
-		environmentText: orphanRes.environment,
 	};
 
 	const original = trackDeployment(
@@ -175,8 +182,8 @@ try {
 	};
 
 	await pool.query(
-		`INSERT INTO deployments (id, project_id, source_type, source_ref, status, environment, created_at, updated_at)
-		 VALUES ('dep-depenv-legacy', $1, 'git', 'https://github.com/test/deployment-environments.git', 'inactive', 'staging', NOW(), NOW())`,
+		`INSERT INTO deployments (id, project_id, source_type, source_ref, status, created_at, updated_at)
+		 VALUES ('dep-depenv-legacy', $1, 'git', 'https://github.com/test/deployment-environments.git', 'inactive', NOW(), NOW())`,
 		[project.id],
 	);
 	createdDeploymentIds.push("dep-depenv-legacy");
@@ -185,10 +192,10 @@ try {
 	});
 	const legacyRedeployBody = await json(legacyRedeployRes);
 	trackDeployment(legacyRedeployBody.data);
-	results.redeployLegacySlugResolves = {
+	results.redeployNullEnvironmentFallsBack = {
 		status: legacyRedeployRes.status,
 		environmentId: legacyRedeployBody.data?.environmentId,
-		matchesStaging: legacyRedeployBody.data?.environmentId === staging.id,
+		matchesProduction: legacyRedeployBody.data?.environmentId === production.id,
 	};
 
 	const webhookToken = (

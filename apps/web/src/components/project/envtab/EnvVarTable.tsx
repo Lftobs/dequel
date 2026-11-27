@@ -10,7 +10,6 @@ interface EnvVar {
 	id: string;
 	key: string;
 	value: string | null;
-	environment: string;
 	scope: EnvVarScope;
 }
 
@@ -103,12 +102,6 @@ export function EnvVarTable({
 											className="text-[10px] border-border/60 text-muted-foreground px-1.5 py-0.5 font-mono"
 										>
 											{ev.scope ?? "both"}
-										</Badge>
-										<Badge
-											variant="outline"
-											className="text-[10px] uppercase border-primary/20 text-primary bg-primary/5 px-2 py-0.5 shrink-0"
-										>
-											{ev.environment || "all"}
 										</Badge>
 									</div>
 								</div>
@@ -203,7 +196,6 @@ export function EnvVarTable({
 							<TableRow className="border-border hover:bg-transparent">
 								<TableHead className="text-xs font-semibold py-3">Key</TableHead>
 								<TableHead className="text-xs font-semibold py-3">Value</TableHead>
-								<TableHead className="text-xs font-semibold py-3">Environment</TableHead>
 								<TableHead className="text-xs font-semibold py-3">Scope</TableHead>
 								<TableHead className="w-32 text-right pr-6"></TableHead>
 							</TableRow>

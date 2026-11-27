@@ -13,7 +13,6 @@ const mapEnvVar = (row: typeof environmentVariables.$inferSelect): EnvironmentVa
 	projectId: row.projectId,
 	key: row.key,
 	value: row.value ?? "",
-	environment: row.environment,
 	environmentId: row.environmentId,
 	scope: (row.scope ?? "both") as EnvVarScope,
 	createdAt: row.createdAt,
@@ -25,7 +24,6 @@ export const createEnvironmentVariable = async (
 ): Promise<EnvironmentVariable> => {
 	const id = randomUUID();
 	const timestamp = now();
-	let environment = input.environment ?? "production";
 	let environmentId: string;
 	if (input.environmentId?.trim()) {
 		const envRow = await getEnvironmentById(input.environmentId.trim());
@@ -33,9 +31,8 @@ export const createEnvironmentVariable = async (
 			throw new Error("Environment does not belong to this project");
 		}
 		environmentId = envRow.id;
-		if (!input.environment) environment = envRow.slug;
 	} else {
-		environmentId = await resolveEnvironmentIdForSlug(input.projectId, environment);
+		environmentId = await resolveEnvironmentIdForSlug(input.projectId, input.environment ?? "");
 	}
 	const encrypted = encryptValue(input.value, config.envEncryptionKey);
 	const db = await getDb();
@@ -49,7 +46,6 @@ export const createEnvironmentVariable = async (
 			valueEncrypted: encrypted.encrypted,
 			valueIv: encrypted.iv,
 			valueTag: encrypted.tag,
-			environment,
 			environmentId,
 			scope: input.scope ?? "both",
 			createdAt: timestamp,
@@ -68,8 +64,6 @@ export const seedComposeEnvVars = async (
 	const keys = [...new Set(refs.map((r) => r.key))];
 	if (keys.length === 0) return new Map();
 	const resolvedId = environmentId ?? (await resolveEnvironmentIdForSlug(projectId, ""));
-	const envRow = await getEnvironmentById(resolvedId);
-	const env = envRow?.slug ?? "production";
 	const db = await getDb();
 	const existing = await db
 		.select({ key: environmentVariables.key })
@@ -91,7 +85,6 @@ export const seedComposeEnvVars = async (
 			projectId,
 			key: ref.key,
 			value: initial,
-			environment: env,
 			environmentId: resolvedId,
 		});
 		seeded.set(ref.key, initial);

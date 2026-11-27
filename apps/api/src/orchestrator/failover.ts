@@ -142,7 +142,6 @@ export const failoverProject = async (
 			branch: latest.branch ?? undefined,
 			commitSha: latest.commitSha ?? undefined,
 			environmentId: latest.environmentId ?? undefined,
-			environment: latest.environment ?? undefined,
 			clearCache: false,
 		});
 		await appendLog(deployment.id, "system", `Failover: redeploying to server ${targetServer.name}`);

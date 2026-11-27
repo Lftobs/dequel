@@ -26,7 +26,6 @@ describe("deployment environment scoping", () => {
 		const r = parse(stdout);
 		expect(r.defaultProduction).toEqual({
 			environmentId: r.defaultProduction.environmentId,
-			environmentText: "production",
 			environmentName: "Production",
 			environmentSlug: "production",
 			matchesProduction: true,
@@ -35,7 +34,6 @@ describe("deployment environment scoping", () => {
 		expect(r.environmentIdWins).toEqual({
 			environmentId: r.environmentIdWins.environmentId,
 			matchesStaging: true,
-			environmentText: "staging",
 		});
 	}, 60000);
 
@@ -44,10 +42,10 @@ describe("deployment environment scoping", () => {
 		const r = parse(stdout);
 		expect(r.crossProjectEnvironmentId).toEqual({ status: 400 });
 		expect(r.unknownEnvironmentId).toEqual({ status: 400 });
-		expect(r.projectlessDeploy).toEqual({ environmentId: null, environmentText: null });
+		expect(r.projectlessDeploy).toEqual({ environmentId: null });
 	}, 60000);
 
-	it("preserves the environment on redeploy and resolves legacy slug-only rows", async () => {
+	it("preserves the environment on redeploy and falls back to production for legacy rows without one", async () => {
 		const { stdout } = await run();
 		const r = parse(stdout);
 		expect(r.redeployPreservesEnvironment).toEqual({
@@ -55,10 +53,10 @@ describe("deployment environment scoping", () => {
 			environmentId: r.redeployPreservesEnvironment.environmentId,
 			matchesStaging: true,
 		});
-		expect(r.redeployLegacySlugResolves).toEqual({
+		expect(r.redeployNullEnvironmentFallsBack).toEqual({
 			status: 200,
-			environmentId: r.redeployLegacySlugResolves.environmentId,
-			matchesStaging: true,
+			environmentId: r.redeployNullEnvironmentFallsBack.environmentId,
+			matchesProduction: true,
 		});
 	}, 60000);
 

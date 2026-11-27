@@ -29,7 +29,6 @@ export const deployments = pgTable(
 		branch: text(),
 		commitSha: text("commit_sha"),
 		replicas: integer().notNull().default(1),
-		environment: text(),
 		environmentId: text("environment_id"),
 		failureReason: text("failure_reason"),
 		clearCache: boolean("clear_cache").notNull().default(false),

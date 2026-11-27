@@ -14,7 +14,6 @@ interface EnvVar {
 	id: string;
 	key: string;
 	value: string | null;
-	environment: string;
 	scope: EnvVarScope;
 }
 
@@ -73,18 +72,6 @@ export function EnvVarRow({
 					/>
 				) : (
 					<span className={revealed ? "text-foreground font-semibold" : "opacity-45"}>{revealed ?? "••••••••"}</span>
-				)}
-			</td>
-			<td className="py-3.5 px-4">
-				{ev.environment ? (
-					<Badge
-						variant="outline"
-						className="text-[10px] uppercase border-primary/20 text-primary bg-primary/5 px-2 py-0.5"
-					>
-						{ev.environment}
-					</Badge>
-				) : (
-					<span className="text-muted-foreground/60 text-xs">all (default)</span>
 				)}
 			</td>
 			<td className="py-3.5 px-2">

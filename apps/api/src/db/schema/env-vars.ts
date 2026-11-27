@@ -12,7 +12,6 @@ export const environmentVariables = pgTable(
 		valueEncrypted: text("value_encrypted"),
 		valueIv: text("value_iv"),
 		valueTag: text("value_tag"),
-		environment: text().notNull().default("production"),
 		environmentId: text("environment_id"),
 		scope: text().notNull().default("both"),
 		createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -21,7 +20,7 @@ export const environmentVariables = pgTable(
 	(table) => [
 		foreignKey({ columns: [table.projectId], foreignColumns: [projects.id], onDelete: "cascade" }),
 		foreignKey({ columns: [table.environmentId], foreignColumns: [environments.id], onDelete: "cascade" }),
-		index("idx_env_vars_project").on(table.projectId, table.environment),
+		index("idx_env_vars_project").on(table.projectId, table.environmentId),
 	],
 );
 

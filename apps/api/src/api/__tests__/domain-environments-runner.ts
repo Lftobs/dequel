@@ -38,8 +38,18 @@ const cleanup = async () => {
 };
 
 const applyMigrations = async () => {
-	const sql = await readFile(join(import.meta.dir, "../../db/migrations/0042_wave2_environments.sql"), "utf8");
-	await pool.query(sql);
+	const legacyColumn = await pool.query(
+		`SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'deployments' AND column_name = 'environment'`,
+	);
+	if ((legacyColumn.rowCount ?? 0) > 0) {
+		const sql42 = await readFile(join(import.meta.dir, "../../db/migrations/0042_wave2_environments.sql"), "utf8");
+		await pool.query(sql42);
+	}
+	const sql43 = await readFile(
+		join(import.meta.dir, "../../db/migrations/0043_wave2_drop_legacy_environment.sql"),
+		"utf8",
+	);
+	await pool.query(sql43);
 };
 
 const expectThrows = async (fn: () => Promise<unknown>): Promise<string> => {

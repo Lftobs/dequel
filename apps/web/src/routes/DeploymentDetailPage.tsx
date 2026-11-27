@@ -119,7 +119,7 @@ export function DeploymentDetailPage({ projectId, deploymentId }: DeploymentDeta
 	const canDelete = !isRunning && !isPending && !isBuilding;
 
 	const displayName = depDisplayName(project?.name, deployment.id);
-	const environmentLabel = deployment.environmentName ?? deployment.environmentSlug ?? deployment.environment;
+	const environmentLabel = deployment.environmentName ?? deployment.environmentSlug;
 
 	return (
 		<div className="space-y-6">
