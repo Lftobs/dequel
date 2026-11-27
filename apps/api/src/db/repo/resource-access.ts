@@ -45,6 +45,7 @@ const grantQuery = (db: Awaited<ReturnType<typeof getDb>>) =>
 			userId: resourceAccess.userId,
 			role: resourceAccess.role,
 			username: users.username,
+			displayName: users.displayName,
 			createdAt: resourceAccess.createdAt,
 		})
 		.from(resourceAccess)
@@ -57,6 +58,7 @@ const mapGrant = (row: {
 	userId: string;
 	role: string;
 	username: string;
+	displayName: string | null;
 	createdAt: Date;
 }): ResourceAccessGrant => ({
 	id: row.id,
@@ -65,6 +67,7 @@ const mapGrant = (row: {
 	userId: row.userId,
 	role: row.role as ResourceAccessRole,
 	username: row.username,
+	displayName: row.displayName ?? null,
 	createdAt: row.createdAt.toISOString(),
 });
 

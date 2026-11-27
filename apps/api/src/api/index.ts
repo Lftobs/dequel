@@ -17,6 +17,7 @@ import { healthRoutes } from "./health";
 import { notificationsRoutes } from "./notifications";
 import { openApiRoutes } from "./openapi";
 import { projectsRoutes } from "./projects";
+import { projectAccessRoutes } from "./projects/access";
 import { projectAutomationRoutes } from "./projects/automation";
 import { projectComposeRoutes } from "./projects/compose";
 import { projectLogRoutes } from "./projects/logs";
@@ -34,6 +35,10 @@ import { llmSettingsRoutes } from "./settings/llm";
 import { sharedEnvLinksRoutes, sharedEnvVarsRoutes } from "./shared-env-vars";
 import { sshKeysRoutes } from "./ssh-keys";
 import { templateRoutes } from "./templates";
+import { teamInvitationsRoutes } from "./teams/invitations";
+import { teamMembersRoutes } from "./teams/members";
+import { teamsRoutes } from "./teams/index";
+import { usersRoutes } from "./users";
 import { volumesRoutes } from "./volumes";
 
 const INTERNAL_ERROR =
@@ -75,6 +80,11 @@ export const apiRoutes = new Elysia({
 	.use(projectComposeRoutes)
 	.use(projectLogRoutes)
 	.use(projectStatusRoutes)
+	.use(projectAccessRoutes)
+	.use(teamsRoutes)
+	.use(teamMembersRoutes)
+	.use(teamInvitationsRoutes)
+	.use(usersRoutes)
 	.use(registriesRoutes)
 	.use(notificationsRoutes)
 	.use(templateRoutes)

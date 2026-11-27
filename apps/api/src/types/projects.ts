@@ -101,6 +101,7 @@ export interface CreateProjectInput {
 	maintenanceEnabled?: boolean;
 	maintenanceMessage?: string | null;
 	ownerUserId?: string | null;
+	teamId?: string | null;
 }
 
 export type EnvVarScope = "runtime" | "build" | "both";

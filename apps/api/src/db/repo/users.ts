@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { eq, sql } from "drizzle-orm";
-import type { CreateLocalUserInput, User } from "../../types";
+import { asc, eq, sql } from "drizzle-orm";
+import type { CreateLocalUserInput, User, UserWithTeamCount } from "../../types";
 import { getDb } from "../db-provider";
-import { users } from "../schema";
+import { teamMembers, users } from "../schema";
 import { now } from "./helpers";
 
 export const USERNAME_PATTERN = /^[a-z0-9][a-z0-9._-]{2,31}$/;
@@ -14,6 +14,25 @@ export class UserValidationError extends Error {
 		this.name = "UserValidationError";
 	}
 }
+
+export class LastInstanceOwnerError extends Error {
+	constructor(message = "The last instance owner cannot be demoted or disabled") {
+		super(message);
+		this.name = "LastInstanceOwnerError";
+	}
+}
+
+const INSTANCE_ROLES = new Set(["owner", "admin", "member"]);
+
+const countInstanceOwners = async (): Promise<number> => {
+	const db = await getDb();
+	const [row] = await db
+		.select({ n: sql<number>`count(*)::int` })
+		.from(users)
+		.where(eq(users.instanceRole, "owner"))
+		.execute();
+	return Number(row?.n ?? 0);
+};
 
 export const assertValidUsername = (usernameInput: string): string => {
 	const username = normalizeUsername(usernameInput);
@@ -142,4 +161,41 @@ export const verifyLocalUser = async (usernameInput: string, password: string): 
 	if (row?.authProvider !== "local" || !row.passwordHash) return null;
 	const valid = await Bun.password.verify(password, row.passwordHash);
 	return valid ? mapUser(row) : null;
+};
+
+export const listUsers = async (): Promise<UserWithTeamCount[]> => {
+	const db = await getDb();
+	const userRows = await db.select().from(users).orderBy(asc(users.createdAt)).execute();
+	const countRows = await db
+		.select({ userId: teamMembers.userId, n: sql<number>`count(*)::int` })
+		.from(teamMembers)
+		.groupBy(teamMembers.userId)
+		.execute();
+	const counts = new Map(countRows.map((row) => [row.userId, Number(row.n)]));
+	return userRows.map((row) => ({ ...mapUser(row), teamCount: counts.get(row.id) ?? 0 }));
+};
+
+export const updateUser = async (
+	id: string,
+	patch: { instanceRole?: string; disabled?: boolean },
+): Promise<User | null> => {
+	if (patch.instanceRole !== undefined && !INSTANCE_ROLES.has(patch.instanceRole)) {
+		throw new UserValidationError("instanceRole must be owner, admin, or member");
+	}
+	const db = await getDb();
+	const [existing] = await db.select().from(users).where(eq(users.id, id)).execute();
+	if (!existing) return null;
+	const demoting = patch.instanceRole !== undefined && patch.instanceRole !== "owner";
+	if (
+		existing.instanceRole === "owner" &&
+		(demoting || patch.disabled === true) &&
+		(await countInstanceOwners()) === 1
+	) {
+		throw new LastInstanceOwnerError();
+	}
+	const updates: Record<string, unknown> = { updatedAt: now() };
+	if (patch.instanceRole !== undefined) updates.instanceRole = patch.instanceRole;
+	if (patch.disabled !== undefined) updates.disabledAt = patch.disabled ? now() : null;
+	await db.update(users).set(updates).where(eq(users.id, id)).execute();
+	return getUserById(id);
 };

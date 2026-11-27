@@ -144,6 +144,99 @@ const spec = {
 			get: { summary: "List API keys", responses: { "200": okResponse } },
 			post: { summary: "Create an API key", responses: { "201": okResponse } },
 		},
+		"/teams": {
+			get: {
+				summary: "List teams (admins see all, members see their own)",
+				responses: { "200": okResponse, "401": errorResponse },
+			},
+			post: {
+				summary: "Create a team (instance admin)",
+				responses: { "201": okResponse, "400": errorResponse, "403": errorResponse },
+			},
+		},
+		"/teams/{id}": {
+			parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }],
+			get: {
+				summary: "Get a team (members and instance admins)",
+				responses: { "200": okResponse, "404": errorResponse },
+			},
+			patch: {
+				summary: "Update a team (team owner or instance admin)",
+				responses: { "200": okResponse, "400": errorResponse, "404": errorResponse },
+			},
+			delete: {
+				summary: "Delete a team (refuses while it still owns projects)",
+				responses: { "200": okResponse, "400": errorResponse, "404": errorResponse },
+			},
+		},
+		"/teams/{id}/members": {
+			parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }],
+			get: { summary: "List team members (members and instance admins)", responses: { "200": okResponse } },
+		},
+		"/teams/{id}/members/{userId}": {
+			parameters: [
+				{ name: "id", in: "path", required: true, schema: { type: "string" } },
+				{ name: "userId", in: "path", required: true, schema: { type: "string" } },
+			],
+			patch: {
+				summary: "Change a member role (team owner or instance admin)",
+				responses: { "200": okResponse, "400": errorResponse, "404": errorResponse },
+			},
+			delete: {
+				summary: "Remove a team member (team owner or instance admin)",
+				responses: { "200": okResponse, "400": errorResponse, "404": errorResponse },
+			},
+		},
+		"/teams/{id}/invitations": {
+			parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }],
+			get: {
+				summary: "List team invitations (pending by default, all=1 for history)",
+				responses: { "200": okResponse },
+			},
+			post: {
+				summary: "Create an invitation; the raw token is returned once (team owner or instance admin)",
+				responses: { "201": okResponse, "400": errorResponse, "403": errorResponse },
+			},
+		},
+		"/invitations/{id}": {
+			parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }],
+			delete: {
+				summary: "Revoke an invitation (team owner or instance admin)",
+				responses: { "200": okResponse, "404": errorResponse },
+			},
+		},
+		"/users": {
+			get: { summary: "List users (instance admin)", responses: { "200": okResponse, "403": errorResponse } },
+		},
+		"/users/{id}": {
+			parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }],
+			patch: {
+				summary: "Change instance role or disable a user (instance admin)",
+				responses: { "200": okResponse, "400": errorResponse, "404": errorResponse },
+			},
+		},
+		"/projects/{id}/access": {
+			parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }],
+			get: {
+				summary: "List project access (team summary and direct grants; resource admins)",
+				responses: { "200": okResponse, "403": errorResponse, "404": errorResponse },
+			},
+			put: {
+				summary: "Replace the direct grant list (resource admins)",
+				responses: { "200": okResponse, "400": errorResponse, "404": errorResponse },
+			},
+		},
+		"/projects/{id}/environments/{envId}/access": {
+			parameters: [
+				{ name: "id", in: "path", required: true, schema: { type: "string" } },
+				{ name: "envId", in: "path", required: true, schema: { type: "string" } },
+			],
+			get: { summary: "List environment access (resource admins)", responses: { "200": okResponse } },
+			put: {
+				summary: "Replace the environment grant list (resource admins)",
+				responses: { "200": okResponse, "400": errorResponse, "404": errorResponse },
+			},
+		},
 	},
 };
 

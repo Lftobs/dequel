@@ -1,6 +1,15 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import { and, asc, eq, isNull, sql } from "drizzle-orm";
-import type { CreateTeamInput, InvitationLookup, Team, TeamInvitation, TeamMember, UserTeam } from "../../types";
+import { and, asc, eq, gt, isNull, sql } from "drizzle-orm";
+import type {
+	CreateTeamInput,
+	InvitationLookup,
+	Team,
+	TeamInvitation,
+	TeamInvitationWithInviter,
+	TeamMember,
+	TeamWithMembership,
+	UserTeam,
+} from "../../types";
 import { getDb } from "../db-provider";
 import { teamInvitations, teamMembers, teams, users } from "../schema";
 import { getRowsAffected, now } from "./helpers";
@@ -240,6 +249,47 @@ export const listTeamsForUser = async (userId: string): Promise<UserTeam[]> => {
 	return rows.map((row) => ({ id: row.id, name: row.name, slug: row.slug, role: row.role }));
 };
 
+export const getTeamMembership = async (teamId: string, userId: string): Promise<string | null> => {
+	const db = await getDb();
+	const [row] = await db
+		.select({ role: teamMembers.role })
+		.from(teamMembers)
+		.where(and(eq(teamMembers.teamId, teamId), eq(teamMembers.userId, userId)))
+		.execute();
+	return row?.role ?? null;
+};
+
+export const countTeamMembers = async (teamId: string): Promise<number> => {
+	const db = await getDb();
+	const [row] = await db
+		.select({ n: sql<number>`count(*)::int` })
+		.from(teamMembers)
+		.where(eq(teamMembers.teamId, teamId))
+		.execute();
+	return Number(row?.n ?? 0);
+};
+
+export const listTeamsWithMembership = async (userId: string): Promise<TeamWithMembership[]> => {
+	const db = await getDb();
+	const teamRows = await db.select().from(teams).orderBy(asc(teams.createdAt)).execute();
+	const countRows = await db
+		.select({ teamId: teamMembers.teamId, n: sql<number>`count(*)::int` })
+		.from(teamMembers)
+		.groupBy(teamMembers.teamId)
+		.execute();
+	const counts = new Map(countRows.map((row) => [row.teamId, Number(row.n)]));
+	const roles = new Map((await listTeamsForUser(userId)).map((team) => [team.id, team.role]));
+	return teamRows.map((row) => ({
+		id: row.id,
+		name: row.name,
+		slug: row.slug,
+		memberCount: counts.get(row.id) ?? 0,
+		callerRole: roles.get(row.id) ?? null,
+		createdAt: row.createdAt.toISOString(),
+		updatedAt: row.updatedAt.toISOString(),
+	}));
+};
+
 export const createInvitation = async (
 	teamId: string,
 	email: string,
@@ -302,4 +352,33 @@ export const acceptInvitation = async (id: string): Promise<boolean> => {
 export const revokeInvitation = async (id: string): Promise<boolean> => {
 	const db = await getDb();
 	return getRowsAffected(await db.delete(teamInvitations).where(eq(teamInvitations.id, id)).execute()) > 0;
+};
+
+export const getInvitationById = async (id: string): Promise<TeamInvitation | null> => {
+	const db = await getDb();
+	const [row] = await db.select().from(teamInvitations).where(eq(teamInvitations.id, id)).execute();
+	return row ? mapInvitation(row) : null;
+};
+
+export const listTeamInvitations = async (
+	teamId: string,
+	includeHistory = false,
+): Promise<TeamInvitationWithInviter[]> => {
+	const db = await getDb();
+	const conditions = [eq(teamInvitations.teamId, teamId)];
+	if (!includeHistory) {
+		conditions.push(isNull(teamInvitations.acceptedAt));
+		conditions.push(gt(teamInvitations.expiresAt, now()));
+	}
+	const rows = await db
+		.select({ invitation: teamInvitations, invitedByUsername: users.username })
+		.from(teamInvitations)
+		.leftJoin(users, eq(teamInvitations.invitedBy, users.id))
+		.where(and(...conditions))
+		.orderBy(asc(teamInvitations.createdAt))
+		.execute();
+	return rows.map((row) => ({
+		...mapInvitation(row.invitation),
+		invitedByUsername: row.invitedByUsername ?? null,
+	}));
 };

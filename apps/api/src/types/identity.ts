@@ -10,6 +10,10 @@ export interface User {
 	updatedAt: string;
 }
 
+export interface UserWithTeamCount extends User {
+	teamCount: number;
+}
+
 export interface CreateLocalUserInput {
 	username: string;
 	password: string;
@@ -28,6 +32,11 @@ export interface Team {
 export interface CreateTeamInput {
 	name: string;
 	slug?: string;
+}
+
+export interface TeamWithMembership extends Team {
+	memberCount: number;
+	callerRole: string | null;
 }
 
 export interface TeamMember {
@@ -49,6 +58,10 @@ export interface TeamInvitation {
 	expiresAt: string;
 	acceptedAt: string | null;
 	createdAt: string;
+}
+
+export interface TeamInvitationWithInviter extends TeamInvitation {
+	invitedByUsername: string | null;
 }
 
 export interface UserTeam {
@@ -84,6 +97,7 @@ export interface ResourceAccessGrant {
 	userId: string;
 	role: ResourceAccessRole;
 	username: string;
+	displayName: string | null;
 	createdAt: string;
 }
 

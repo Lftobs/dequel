@@ -13,6 +13,21 @@ export const sessionUser = (request: Request): User | null => ((request as any).
 export const isInstanceAdmin = (user: Pick<User, "instanceRole">): boolean =>
 	user.instanceRole === "owner" || user.instanceRole === "admin";
 
+export type GuardedUser = User | AccessDenial;
+
+export const requireSessionUser = (request: Request): GuardedUser => {
+	const user = sessionUser(request);
+	if (!user) return { status: 401, message: "Authentication required" };
+	return user;
+};
+
+export const requireInstanceAdminUser = (request: Request): GuardedUser => {
+	const user = requireSessionUser(request);
+	if ("status" in user) return user;
+	if (!isInstanceAdmin(user)) return { status: 403, message: "Instance admin access is required" };
+	return user;
+};
+
 const capabilityFlag = (access: AccessCapabilities, capability: ResourceCapability): boolean => {
 	if (capability === "read") return access.canRead;
 	if (capability === "develop") return access.canMutate;

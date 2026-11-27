@@ -143,6 +143,7 @@ export { getPlatformSettings, setIngressServer } from "./platform-settings";
 export type { ProjectCleanupInfo } from "./projects";
 export {
 	captureProjectGithubToken,
+	countProjectsOwnedByTeam,
 	createProject,
 	deleteProject,
 	deleteProjectCascade,
@@ -177,6 +178,7 @@ export {
 	upsertRoute,
 } from "./routes";
 export type { AccessCapabilities, GrantAccessInput, ResourceAccessGrant } from "../../types";
+export type { TeamInvitationWithInviter, TeamWithMembership, UserWithTeamCount } from "../../types";
 export {
 	AccessValidationError,
 	grantAccess,
@@ -228,15 +230,20 @@ export {
 export {
 	acceptInvitation,
 	addTeamMember,
+	countTeamMembers,
 	createInvitation,
 	createTeam,
 	deleteTeam,
+	getInvitationById,
 	getInvitationByToken,
 	getTeamById,
+	getTeamMembership,
 	LastTeamOwnerError,
+	listTeamInvitations,
 	listTeamMembers,
 	listTeams,
 	listTeamsForUser,
+	listTeamsWithMembership,
 	removeTeamMember,
 	revokeInvitation,
 	TeamValidationError,
@@ -250,6 +257,9 @@ export {
 	findOrCreatePamUser,
 	getUserById,
 	getUserByUsername,
+	LastInstanceOwnerError,
+	listUsers,
+	updateUser,
 	UserValidationError,
 	verifyLocalUser,
 } from "./users";

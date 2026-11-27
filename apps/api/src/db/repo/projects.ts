@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import type { CreateProjectInput, Project } from "../../types";
 import { config } from "../../utils/config";
 import { decryptValue, encryptValue } from "../../utils/crypto";
@@ -145,6 +145,7 @@ export const createProject = async (input: CreateProjectInput): Promise<Project>
 			maintenanceEnabled: input.maintenanceEnabled ?? false,
 			maintenanceMessage: input.maintenanceMessage ?? null,
 			ownerUserId: input.ownerUserId ?? null,
+			teamId: input.teamId ?? null,
 			createdAt: timestamp,
 			updatedAt: timestamp,
 		})
@@ -309,6 +310,8 @@ export const updateProject = async (id: string, patch: Partial<CreateProjectInpu
 	if (patch.deployWebhookToken !== undefined) updates.deployWebhookToken = patch.deployWebhookToken;
 	if (patch.maintenanceEnabled !== undefined) updates.maintenanceEnabled = patch.maintenanceEnabled;
 	if (patch.maintenanceMessage !== undefined) updates.maintenanceMessage = patch.maintenanceMessage;
+	if (patch.ownerUserId !== undefined) updates.ownerUserId = patch.ownerUserId;
+	if (patch.teamId !== undefined) updates.teamId = patch.teamId;
 	await db.update(projects).set(updates).where(eq(projects.id, id)).execute();
 	return getProjectById(id);
 };
@@ -316,6 +319,16 @@ export const updateProject = async (id: string, patch: Partial<CreateProjectInpu
 export const deleteProject = async (id: string): Promise<boolean> => {
 	const db = await getDb();
 	return getRowsAffected(await db.delete(projects).where(eq(projects.id, id)).execute()) > 0;
+};
+
+export const countProjectsOwnedByTeam = async (teamId: string): Promise<number> => {
+	const db = await getDb();
+	const [row] = await db
+		.select({ n: sql<number>`count(*)::int` })
+		.from(projects)
+		.where(eq(projects.teamId, teamId))
+		.execute();
+	return Number(row?.n ?? 0);
 };
 
 export const deleteProjectCascade = async (id: string): Promise<ProjectCleanupInfo | null> => {

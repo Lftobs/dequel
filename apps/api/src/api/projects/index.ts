@@ -7,6 +7,7 @@ import {
 	deleteProjectCascade,
 	getProjectById,
 	getServerById,
+	getTeamById,
 	listEnvironmentsByProject,
 	listProjects,
 	listReadableProjectIds,
@@ -24,6 +25,21 @@ import { validateProjectConfig } from "../../utils/project-config";
 import { captureTelemetry } from "../../utils/telemetry";
 import { isPort, isPrivateGitUrl, SERVICE_NAME_RE, validateComposeServices } from "../../utils/validate";
 import { created, fail, ok } from "../response";
+import { canAssignTeam } from "../teams/guards";
+
+const TEAM_ASSIGN_MESSAGE = "Team owner or instance admin access is required to assign a project to a team";
+
+const resolveTeamAssignment = async (
+	body: any,
+	request: Request,
+): Promise<{ teamId: string | null } | { status: number; message: string }> => {
+	if (!body.teamId) return { teamId: null };
+	const team = await getTeamById(String(body.teamId));
+	if (!team) return { status: 400, message: "Selected team does not exist" };
+	const user = sessionUser(request);
+	if (!user || !(await canAssignTeam(user, team.id))) return { status: 403, message: TEAM_ASSIGN_MESSAGE };
+	return { teamId: team.id };
+};
 
 const validateComposeFields = (body: any): string | null => {
 	if (body?.composeService && !SERVICE_NAME_RE.test(String(body.composeService))) {
@@ -109,6 +125,11 @@ export const projectsRoutes = new Elysia()
 			set.status = 400;
 			return fail("Private network Git endpoints are not allowed");
 		}
+		const teamAssignment = await resolveTeamAssignment(body, request);
+		if ("status" in teamAssignment) {
+			set.status = teamAssignment.status;
+			return fail(teamAssignment.message);
+		}
 		const project = await createProject({
 			name: body.name,
 			serverId,
@@ -152,6 +173,7 @@ export const projectsRoutes = new Elysia()
 			maintenanceEnabled: body.maintenanceEnabled ?? undefined,
 			maintenanceMessage: body.maintenanceMessage || undefined,
 			ownerUserId: sessionUser(request)?.id ?? null,
+			teamId: teamAssignment.teamId,
 		});
 
 		captureTelemetry("project_created", {
@@ -167,7 +189,8 @@ export const projectsRoutes = new Elysia()
 		return created(project);
 	})
 	.patch("/projects/:id", async ({ params: { id }, body, request, set }: any) => {
-		const guard = await guardProjectAccess(request, id, "develop");
+		const changingTeam = body !== null && body !== undefined && "teamId" in body;
+		const guard = await guardProjectAccess(request, id, changingTeam ? "admin" : "develop");
 		if (guard) {
 			set.status = guard.status;
 			return fail(guard.message);
@@ -185,6 +208,15 @@ export const projectsRoutes = new Elysia()
 		if (body?.serverId !== undefined && !(await getServerById(body.serverId))) {
 			set.status = 400;
 			return fail("Selected server does not exist");
+		}
+		let patchTeamId: string | null | undefined = undefined;
+		if (changingTeam) {
+			const teamAssignment = await resolveTeamAssignment(body, request);
+			if ("status" in teamAssignment) {
+				set.status = teamAssignment.status;
+				return fail(teamAssignment.message);
+			}
+			patchTeamId = body.teamId ? teamAssignment.teamId : null;
 		}
 		const project = await updateProject(id, {
 			name: body?.name,
@@ -241,6 +273,7 @@ export const projectsRoutes = new Elysia()
 			tags: projectConfig.tags ?? undefined,
 			maintenanceEnabled: body?.maintenanceEnabled ?? undefined,
 			maintenanceMessage: "maintenanceMessage" in (body ?? {}) ? body.maintenanceMessage || null : undefined,
+			teamId: patchTeamId,
 		});
 		if (!project) {
 			set.status = 404;
