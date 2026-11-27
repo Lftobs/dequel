@@ -46,6 +46,8 @@ beforeAll(async () => {
 	}
 	const sql45 = await readFile(join(import.meta.dir, "../../db/migrations/0045_wave2_totp.sql"), "utf8");
 	await pool.query(sql45);
+	const sql46 = await readFile(join(import.meta.dir, "../../db/migrations/0046_wave2_oauth.sql"), "utf8");
+	await pool.query(sql46);
 });
 
 beforeEach(async () => {

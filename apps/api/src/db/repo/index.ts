@@ -269,8 +269,21 @@ export {
 	getUserByUsername,
 	LastInstanceOwnerError,
 	listUsers,
+	mapUser,
 	updateUser,
 	UserValidationError,
 	verifyLocalUser,
 } from "./users";
+export {
+	createOauthProvider,
+	deleteOauthProvider,
+	findOrCreateOauthUser,
+	getEnabledProvidersPublic,
+	getOauthProviderById,
+	getOauthProviderCredentials,
+	listOauthProviders,
+	OauthProviderError,
+	updateOauthProvider,
+	upsertGithubProvider,
+} from "./oauth";
 export { createVolume, deleteVolume, getVolumeById, listVolumes } from "./volumes";

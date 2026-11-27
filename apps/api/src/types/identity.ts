@@ -10,6 +10,42 @@ export interface User {
 	updatedAt: string;
 }
 
+export type OauthProviderType = "github" | "oidc";
+
+export interface OidcConfig {
+	authorizationEndpoint: string;
+	tokenEndpoint: string;
+	userinfoEndpoint: string;
+	scopes: string;
+}
+
+export interface OauthProvider {
+	id: string;
+	type: OauthProviderType;
+	name: string;
+	clientId: string;
+	hasClientSecret: boolean;
+	oidcConfig: OidcConfig | null;
+	enabled: boolean;
+	createdAt: string;
+	updatedAt: string;
+}
+
+export interface PublicOauthProvider {
+	id: string;
+	type: OauthProviderType;
+	name: string;
+	enabled: boolean;
+}
+
+export interface FindOrCreateOauthUserInput {
+	provider: { id: string; type: OauthProviderType };
+	subject: string;
+	username: string;
+	displayName?: string | null;
+	email?: string | null;
+}
+
 export interface UserWithTeamCount extends User {
 	teamCount: number;
 }

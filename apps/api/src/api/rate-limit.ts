@@ -11,7 +11,18 @@ export const RATE_LIMIT_RULES: Record<string, RateLimitRule> = {
 	"/api/auth/register": { windowMs: 60_000, max: 5 },
 	"/api/auth/refresh": { windowMs: 60_000, max: 30 },
 	"/api/auth/totp/verify": { windowMs: 60_000, max: 5 },
+	"/api/auth/oauth/providers": { windowMs: 60_000, max: 60 },
 	default: { windowMs: 60_000, max: 300 },
+};
+
+export const resolveRateLimitRule = (path: string): RateLimitRule => {
+	if (path.startsWith("/api/auth/oauth/") && path.endsWith("/start")) {
+		return { windowMs: 60_000, max: 20 };
+	}
+	if (path.startsWith("/api/auth/oauth/") && path.endsWith("/callback")) {
+		return { windowMs: 60_000, max: 20 };
+	}
+	return RATE_LIMIT_RULES[path] ?? RATE_LIMIT_RULES.default;
 };
 
 export const getClientIp = (request: Request): string => {
@@ -102,7 +113,7 @@ export const rateLimitMiddleware = (app: Elysia) =>
 		}
 
 		const ip = getClientIp(request);
-		const rule = RATE_LIMIT_RULES[path] ?? RATE_LIMIT_RULES.default;
+		const rule = resolveRateLimitRule(path);
 		const key = `${path}:${ip}`;
 
 		const result = rateLimiter.check(key, rule);

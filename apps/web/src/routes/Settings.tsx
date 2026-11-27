@@ -3,6 +3,7 @@ import {
 	Bell,
 	Container,
 	Database,
+	Fingerprint,
 	GitBranch,
 	KeyRound,
 	Mail,
@@ -20,6 +21,7 @@ import { NotificationChannelsSection } from "../components/settings/Notification
 import { RegistriesSection } from "../components/settings/RegistriesSection";
 import { ServersSection } from "../components/settings/ServersSection";
 import { SmtpSection } from "../components/settings/SmtpSection";
+import { SsoProvidersSection } from "../components/settings/SsoProvidersSection";
 import { TwoFactorSection } from "../components/settings/TwoFactorSection";
 import { Badge } from "../components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
@@ -106,6 +108,10 @@ export function Settings() {
 						<KeyRound className="h-3.5 w-3.5" />
 						Two-Factor Auth
 					</TabsTrigger>
+					<TabsTrigger value="sso" className="gap-2">
+						<Fingerprint className="h-3.5 w-3.5" />
+						SSO / OAuth
+					</TabsTrigger>
 					<TabsTrigger value="backups" className="gap-2">
 						<Database className="h-3.5 w-3.5" />
 						Backups & Storage
@@ -137,6 +143,10 @@ export function Settings() {
 				</TabsContent>
 				<TabsContent value="security">
 					<TwoFactorSection />
+				</TabsContent>
+
+				<TabsContent value="sso">
+					<SsoProvidersSection />
 				</TabsContent>
 
 				<TabsContent value="backups">

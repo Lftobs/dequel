@@ -3,7 +3,7 @@ import { asc, eq, sql } from "drizzle-orm";
 import type { CreateLocalUserInput, User, UserWithTeamCount } from "../../types";
 import { getDb } from "../db-provider";
 import { teamMembers, users } from "../schema";
-import { now } from "./helpers";
+import { isUniqueViolation, now } from "./helpers";
 
 export const USERNAME_PATTERN = /^[a-z0-9][a-z0-9._-]{2,31}$/;
 export const MIN_PASSWORD_LENGTH = 8;
@@ -48,7 +48,7 @@ export const assertValidPassword = (password: string): void => {
 	}
 };
 
-const mapUser = (row: typeof users.$inferSelect): User => ({
+export const mapUser = (row: typeof users.$inferSelect): User => ({
 	id: row.id,
 	username: row.username,
 	displayName: row.displayName ?? null,
@@ -61,11 +61,6 @@ const mapUser = (row: typeof users.$inferSelect): User => ({
 });
 
 export const normalizeUsername = (username: string): string => username.trim().toLowerCase();
-
-const isUniqueViolation = (err: unknown): boolean => {
-	const e = err as { code?: string; cause?: { code?: string } };
-	return e?.code === "23505" || e?.cause?.code === "23505";
-};
 
 export const getUserById = async (id: string): Promise<User | null> => {
 	const db = await getDb();

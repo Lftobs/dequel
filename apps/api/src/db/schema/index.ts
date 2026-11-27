@@ -8,6 +8,7 @@ export * from "./environments";
 export * from "./identity";
 export * from "./networking";
 export * from "./notifications";
+export * from "./oauth";
 export * from "./projects";
 export * from "./registries";
 export * from "./restore-tests";

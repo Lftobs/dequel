@@ -12,6 +12,8 @@ export const users = pgTable(
 		authProvider: text("auth_provider").notNull().default("pam"),
 		instanceRole: text("instance_role").notNull().default("member"),
 		disabledAt: timestamp("disabled_at", { withTimezone: true }),
+		oauthProvider: text("oauth_provider"),
+		oauthSubject: text("oauth_subject"),
 		totpSecretEncrypted: text("totp_secret_encrypted"),
 		totpSecretIv: text("totp_secret_iv"),
 		totpSecretTag: text("totp_secret_tag"),
@@ -21,7 +23,12 @@ export const users = pgTable(
 		createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 		updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 	},
-	(table) => [uniqueIndex("idx_users_username_lower").on(sql`lower(${table.username})`)],
+	(table) => [
+		uniqueIndex("idx_users_username_lower").on(sql`lower(${table.username})`),
+		uniqueIndex("idx_users_oauth_link")
+			.on(table.oauthProvider, table.oauthSubject)
+			.where(sql`${table.oauthProvider} IS NOT NULL AND ${table.oauthSubject} IS NOT NULL`),
+	],
 );
 
 export const teams = pgTable(

@@ -16,6 +16,7 @@ import { githubRoutes } from "./github";
 import { healthRoutes } from "./health";
 import { notificationsRoutes } from "./notifications";
 import { openApiRoutes } from "./openapi";
+import { oauthProvidersRoutes } from "./oauth-providers";
 import { projectsRoutes } from "./projects";
 import { projectAccessRoutes } from "./projects/access";
 import { projectAutomationRoutes } from "./projects/automation";
@@ -86,6 +87,7 @@ export const apiRoutes = new Elysia({
 	.use(teamInvitationsRoutes)
 	.use(usersRoutes)
 	.use(registriesRoutes)
+	.use(oauthProvidersRoutes)
 	.use(notificationsRoutes)
 	.use(templateRoutes)
 	.use(deploymentsRoutes)

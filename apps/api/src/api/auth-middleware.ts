@@ -22,6 +22,7 @@ export const authMiddleware = (app: Elysia) =>
 	app.onBeforeHandle(async ({ request, set, path }) => {
 		if (BYPASS_PATHS.has(path)) return;
 		if (path.startsWith("/api/webhooks/deploy/")) return;
+		if (path.startsWith("/api/auth/oauth/")) return;
 
 		const cookie = request.headers.get("cookie") || "";
 		const match = cookie.match(/(?:^|;\s*)dequel_session=([^;]+)/);

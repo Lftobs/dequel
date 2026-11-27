@@ -1,17 +1,38 @@
-import { Link } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { Link, useSearch } from "@tanstack/react-router";
 import { Activity, ArrowRight, Lock, RefreshCw, Shield, Terminal, User } from "lucide-react";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import * as api from "../api/client";
 import type { TotpChallengeResponse } from "../api/client";
 import { DequelLogo } from "../components/DequelLogo";
+import { LoginOauthRow } from "../components/auth/LoginOauthRow";
 import { LoginTotpStep } from "../components/auth/LoginTotpStep";
 
 export function Login() {
+	const search = useSearch({ strict: false }) as { error?: string; totpChallenge?: string };
 	const [username, setUsername] = useState("");
 	const [password, setPassword] = useState("");
 	const [error, setError] = useState("");
 	const [loading, setLoading] = useState(false);
 	const [totpChallenge, setTotpChallenge] = useState<TotpChallengeResponse | null>(null);
+
+	const { data: providers = [] } = useQuery({
+		queryKey: ["login-oauth-providers"],
+		queryFn: () => api.listLoginProviders().catch(() => []),
+	});
+
+	useEffect(() => {
+		if (search.error === "oauth_failed") {
+			setError("Single sign-on failed. Try again or sign in with your account.");
+		}
+		if (search.totpChallenge) {
+			setTotpChallenge({
+				requiresTotp: true,
+				totpChallengeToken: search.totpChallenge,
+				expiresIn: 300,
+			});
+		}
+	}, [search.error, search.totpChallenge]);
 
 	const handleSubmit = async (e: FormEvent) => {
 		e.preventDefault();
@@ -149,10 +170,13 @@ export function Login() {
 							)}
 
 							{!totpChallenge && (
-								<div className="border-t border-[#1a1a1f] pt-3 text-center">
-									<Link to="/register" className="text-[11px] text-zinc-500 hover:text-orange-400 transition-colors">
-										Have an invitation? Create your account
-									</Link>
+								<div className="space-y-3.5">
+									<LoginOauthRow providers={providers} />
+									<div className="border-t border-[#1a1a1f] pt-3 text-center">
+										<Link to="/register" className="text-[11px] text-zinc-500 hover:text-orange-400 transition-colors">
+											Have an invitation? Create your account
+										</Link>
+									</div>
 								</div>
 							)}
 						</div>

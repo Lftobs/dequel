@@ -3,6 +3,7 @@ import { getUserTotpState, listTeamsForUser } from "../../db/repo";
 import { blacklistRefreshToken, validateRefreshToken, verifyAccessToken } from "../../utils/auth";
 import { fail, ok } from "../response";
 import { loginRoutes } from "./login";
+import { oauthRoutes } from "./oauth";
 import { registerRoutes } from "./register";
 import { issueSession, resolveSessionUser, resolveUserByUsername, secureContext } from "./session";
 import { totpRoutes } from "./totp";
@@ -11,6 +12,7 @@ export const authRoutes = new Elysia()
 	.use(secureContext)
 	.use(loginRoutes)
 	.use(registerRoutes)
+	.use(oauthRoutes)
 	.use(totpRoutes)
 	.post("/auth/logout", async ({ cookie: { dequel_session, dequel_refresh } }) => {
 		const rt = dequel_refresh.value;
