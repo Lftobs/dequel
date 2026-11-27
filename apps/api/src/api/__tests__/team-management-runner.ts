@@ -27,6 +27,8 @@ const applyMigrations = async () => {
 		const sql44 = await readFile(join(import.meta.dir, "../../db/migrations/0044_wave2_teams.sql"), "utf8");
 		await pool.query(sql44);
 	}
+	const sql45 = await readFile(join(import.meta.dir, "../../db/migrations/0045_wave2_totp.sql"), "utf8");
+	await pool.query(sql45);
 };
 
 try {

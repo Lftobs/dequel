@@ -1,5 +1,16 @@
 import { useQuery } from "@tanstack/react-query";
-import { Bell, Container, Database, GitBranch, Mail, Server, Settings2, ShieldCheck, Sparkles } from "lucide-react";
+import {
+	Bell,
+	Container,
+	Database,
+	GitBranch,
+	KeyRound,
+	Mail,
+	Server,
+	Settings2,
+	ShieldCheck,
+	Sparkles,
+} from "lucide-react";
 import * as api from "../api/client";
 import { ConfigWarnings } from "../components/ConfigWarnings";
 import { BackupSettingsSection } from "../components/settings/BackupSettingsSection";
@@ -9,6 +20,7 @@ import { NotificationChannelsSection } from "../components/settings/Notification
 import { RegistriesSection } from "../components/settings/RegistriesSection";
 import { ServersSection } from "../components/settings/ServersSection";
 import { SmtpSection } from "../components/settings/SmtpSection";
+import { TwoFactorSection } from "../components/settings/TwoFactorSection";
 import { Badge } from "../components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
 
@@ -90,6 +102,10 @@ export function Settings() {
 						<Server className="h-3.5 w-3.5" />
 						Servers & Nodes
 					</TabsTrigger>
+					<TabsTrigger value="security" className="gap-2">
+						<KeyRound className="h-3.5 w-3.5" />
+						Two-Factor Auth
+					</TabsTrigger>
 					<TabsTrigger value="backups" className="gap-2">
 						<Database className="h-3.5 w-3.5" />
 						Backups & Storage
@@ -118,6 +134,9 @@ export function Settings() {
 
 				<TabsContent value="servers">
 					<ServersSection />
+				</TabsContent>
+				<TabsContent value="security">
+					<TwoFactorSection />
 				</TabsContent>
 
 				<TabsContent value="backups">

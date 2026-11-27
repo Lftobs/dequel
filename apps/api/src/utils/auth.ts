@@ -75,6 +75,37 @@ export const verifyAccessToken = async (token: string): Promise<JwtPayload | nul
 	}
 };
 
+export const TOTP_CHALLENGE_TTL_SECONDS = 300;
+
+export const signTotpChallenge = async (uid: string): Promise<string> => {
+	const header = b64url(encoder.encode(JSON.stringify({ alg: "HS256", typ: "JWT" })));
+	const current = Math.floor(Date.now() / 1000);
+	const payload = b64url(
+		encoder.encode(
+			JSON.stringify({
+				purpose: "totp",
+				uid,
+				iat: current,
+				exp: current + TOTP_CHALLENGE_TTL_SECONDS,
+			}),
+		),
+	);
+	const sig = await hmacSign(`${header}.${payload}`);
+	return `${header}.${payload}.${sig}`;
+};
+
+export interface TotpChallenge {
+	uid: string;
+}
+
+export const verifyTotpChallenge = async (token: string): Promise<TotpChallenge | null> => {
+	const payload = await verifyAccessToken(token);
+	if (!payload) return null;
+	const challenge = payload as JwtPayload & { purpose?: string };
+	if (challenge.purpose !== "totp" || !challenge.uid) return null;
+	return { uid: challenge.uid };
+};
+
 export const hashToken = (token: string): string => {
 	const hash = Bun.CryptoHasher.hash("sha256", token);
 	return Buffer.from(hash).toString("hex");

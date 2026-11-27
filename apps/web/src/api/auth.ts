@@ -1,4 +1,4 @@
-import type { InstanceRole, MeTeam, RegisterResponse } from "../types";
+import type { InstanceRole, MeTeam, RegisterResponse, TotpEnableResponse, TotpSetupResponse } from "../types";
 
 const BASE = "/api";
 
@@ -16,12 +16,29 @@ export interface MeResponse {
 	userId?: string;
 	instanceRole?: InstanceRole;
 	teams?: MeTeam[];
+	totpEnabled?: boolean;
 	expiresIn?: number;
 }
 
 export interface LoginResponse {
 	username: string;
+	userId?: string;
+	instanceRole?: InstanceRole;
 	expiresIn?: number;
+}
+
+export interface TotpChallengeResponse {
+	requiresTotp: true;
+	totpChallengeToken: string;
+	expiresIn: number;
+}
+
+export type LoginResult = LoginResponse | TotpChallengeResponse;
+
+export interface VerifyTotpInput {
+	totpChallengeToken: string;
+	code?: string;
+	recoveryCode?: string;
 }
 
 export interface RegisterInput {
@@ -117,7 +134,7 @@ if (authChannel) {
 	};
 }
 
-export const login = async (username: string, password: string): Promise<LoginResponse> => {
+export const login = async (username: string, password: string): Promise<LoginResult> => {
 	const res = await fetch(`${BASE}/auth/login`, {
 		method: "POST",
 		headers: { "Content-Type": "application/json" },
@@ -128,11 +145,53 @@ export const login = async (username: string, password: string): Promise<LoginRe
 		throw new AuthError(body.message ?? body.error ?? "Login failed", res.status);
 	}
 	const json = await res.json();
+	const data = (json && typeof json === "object" && "data" in json ? json.data : json) as LoginResult;
+	if ((data as TotpChallengeResponse).requiresTotp) return data;
+	const expiresIn = data?.expiresIn ?? 900;
+	scheduleTokenRefresh(expiresIn);
+	authChannel?.postMessage({ type: "session_refreshed", expiresIn });
+	return data;
+};
+
+export const verifyTotp = async (input: VerifyTotpInput): Promise<LoginResponse> => {
+	const res = await fetch(`${BASE}/auth/totp/verify`, {
+		method: "POST",
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify(input),
+	});
+	if (!res.ok) {
+		const body = await res.json().catch(() => ({ message: res.statusText }));
+		throw new AuthError(body.message ?? body.error ?? "Verification failed", res.status);
+	}
+	const json = await res.json();
 	const data = (json && typeof json === "object" && "data" in json ? json.data : json) as LoginResponse;
 	const expiresIn = data?.expiresIn ?? 900;
 	scheduleTokenRefresh(expiresIn);
 	authChannel?.postMessage({ type: "session_refreshed", expiresIn });
 	return data;
+};
+
+const totpFetch = async <T>(path: string, payload?: unknown): Promise<T> => {
+	const res = await fetch(`${BASE}${path}`, {
+		method: "POST",
+		headers: { "Content-Type": "application/json" },
+		...(payload === undefined ? {} : { body: JSON.stringify(payload) }),
+	});
+	if (!res.ok) {
+		const body = await res.json().catch(() => ({ message: res.statusText }));
+		throw new AuthError(body.message ?? body.error ?? "Request failed", res.status);
+	}
+	const json = await res.json();
+	return (json && typeof json === "object" && "data" in json ? json.data : json) as T;
+};
+
+export const setupTotp = async (): Promise<TotpSetupResponse> => totpFetch<TotpSetupResponse>("/auth/totp/setup");
+
+export const enableTotp = async (code: string): Promise<TotpEnableResponse> =>
+	totpFetch<TotpEnableResponse>("/auth/totp/enable", { code });
+
+export const disableTotp = async (code: string): Promise<void> => {
+	await totpFetch("/auth/totp/disable", { code });
 };
 
 export const logout = async (): Promise<void> => {

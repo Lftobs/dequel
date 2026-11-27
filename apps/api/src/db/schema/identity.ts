@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { foreignKey, pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { foreignKey, integer, jsonb, pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 
 export const users = pgTable(
 	"users",
@@ -12,6 +12,12 @@ export const users = pgTable(
 		authProvider: text("auth_provider").notNull().default("pam"),
 		instanceRole: text("instance_role").notNull().default("member"),
 		disabledAt: timestamp("disabled_at", { withTimezone: true }),
+		totpSecretEncrypted: text("totp_secret_encrypted"),
+		totpSecretIv: text("totp_secret_iv"),
+		totpSecretTag: text("totp_secret_tag"),
+		totpEnabledAt: timestamp("totp_enabled_at", { withTimezone: true }),
+		recoveryCodes: jsonb("recovery_codes").$type<string[]>().notNull().default([]),
+		totpLastUsedStep: integer("totp_last_used_step"),
 		createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 		updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 	},

@@ -103,3 +103,12 @@ export interface RegisterResponse {
 	teamRole: TeamRole;
 	expiresIn: number;
 }
+
+export interface TotpSetupResponse {
+	secret: string;
+	otpauthUri: string;
+}
+
+export interface TotpEnableResponse {
+	recoveryCodes: string[];
+}

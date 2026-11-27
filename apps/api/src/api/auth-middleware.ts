@@ -8,6 +8,7 @@ const BYPASS_PATHS = new Set([
 	"/api/auth/logout",
 	"/api/auth/refresh",
 	"/api/auth/me",
+	"/api/auth/totp/verify",
 	"/api/health",
 	"/api/github/callback",
 	"/api/github/webhook",

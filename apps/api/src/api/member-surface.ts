@@ -11,6 +11,7 @@ const MEMBER_SURFACE_PATTERNS = [
 	/^\/api\/env-vars(\/|$)/,
 	/^\/api\/templates(\/|$)/,
 	/^\/api\/server\/ip$/,
+	/^\/api\/auth\/totp\/(setup|enable|disable)$/,
 ];
 
 export const memberCanAccessPath = (path: string, method: string): boolean => {

@@ -10,6 +10,7 @@ export const RATE_LIMIT_RULES: Record<string, RateLimitRule> = {
 	"/api/auth/login": { windowMs: 60_000, max: 5 },
 	"/api/auth/register": { windowMs: 60_000, max: 5 },
 	"/api/auth/refresh": { windowMs: 60_000, max: 30 },
+	"/api/auth/totp/verify": { windowMs: 60_000, max: 5 },
 	default: { windowMs: 60_000, max: 300 },
 };
 

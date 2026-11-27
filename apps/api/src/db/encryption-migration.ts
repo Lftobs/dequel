@@ -13,6 +13,7 @@ import {
 	sharedEnvVars,
 	smtpSettings,
 	sshKeys,
+	users,
 } from "./schema";
 
 type Triple = { encrypted: string; iv: string; tag: string };
@@ -377,6 +378,38 @@ const STORES: Store[] = [
 							githubTokenTag: next.tag,
 						})
 						.where(eq(projects.id, r.id))
+						.execute(),
+				activeKey,
+			);
+		},
+	},
+	{
+		name: "users_totp",
+		run: async (activeKey) => {
+			const db = await getDb();
+			const rows = await db
+				.select({
+					id: users.id,
+					totpSecretEncrypted: users.totpSecretEncrypted,
+					totpSecretIv: users.totpSecretIv,
+					totpSecretTag: users.totpSecretTag,
+				})
+				.from(users)
+				.where(
+					and(isNotNull(users.totpSecretEncrypted), isNotNull(users.totpSecretIv), isNotNull(users.totpSecretTag)),
+				);
+			return processRows(
+				rows,
+				(r) => ({ enc: r.totpSecretEncrypted, iv: r.totpSecretIv, tag: r.totpSecretTag }),
+				(r, next) =>
+					db
+						.update(users)
+						.set({
+							totpSecretEncrypted: next.encrypted,
+							totpSecretIv: next.iv,
+							totpSecretTag: next.tag,
+						})
+						.where(eq(users.id, r.id))
 						.execute(),
 				activeKey,
 			);

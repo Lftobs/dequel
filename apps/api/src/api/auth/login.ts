@@ -1,6 +1,7 @@
 import { Elysia } from "elysia";
-import { findOrCreatePamUser, verifyLocalUser } from "../../db/repo";
+import { findOrCreatePamUser, getUserTotpState, verifyLocalUser } from "../../db/repo";
 import type { User } from "../../types";
+import { TOTP_CHALLENGE_TTL_SECONDS, signTotpChallenge } from "../../utils/auth";
 import { fail, ok } from "../response";
 import { issueSession, secureContext } from "./session";
 
@@ -54,6 +55,14 @@ export const loginRoutes = new Elysia()
 		if (user.disabledAt) {
 			set.status = 403;
 			return fail("Account disabled");
+		}
+		const totpState = await getUserTotpState(user.id);
+		if (totpState.totpEnabled) {
+			const totpChallengeToken = await signTotpChallenge(user.id);
+			return ok(
+				{ requiresTotp: true, totpChallengeToken, expiresIn: TOTP_CHALLENGE_TTL_SECONDS },
+				"Two-factor verification required",
+			);
 		}
 		await issueSession(user, { dequel_session, dequel_refresh }, isSecure);
 		return ok(

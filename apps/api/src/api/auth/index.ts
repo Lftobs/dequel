@@ -1,15 +1,17 @@
 import { Elysia } from "elysia";
-import { listTeamsForUser } from "../../db/repo";
+import { getUserTotpState, listTeamsForUser } from "../../db/repo";
 import { blacklistRefreshToken, validateRefreshToken, verifyAccessToken } from "../../utils/auth";
 import { fail, ok } from "../response";
 import { loginRoutes } from "./login";
 import { registerRoutes } from "./register";
 import { issueSession, resolveSessionUser, resolveUserByUsername, secureContext } from "./session";
+import { totpRoutes } from "./totp";
 
 export const authRoutes = new Elysia()
 	.use(secureContext)
 	.use(loginRoutes)
 	.use(registerRoutes)
+	.use(totpRoutes)
 	.post("/auth/logout", async ({ cookie: { dequel_session, dequel_refresh } }) => {
 		const rt = dequel_refresh.value;
 		if (rt) {
@@ -52,6 +54,7 @@ export const authRoutes = new Elysia()
 				const user = await resolveSessionUser(payload);
 				if (user && !user.disabledAt) {
 					const teams = await listTeamsForUser(user.id);
+					const totp = await getUserTotpState(user.id);
 					const current = Math.floor(Date.now() / 1000);
 					return ok({
 						authenticated: true,
@@ -59,6 +62,7 @@ export const authRoutes = new Elysia()
 						userId: user.id,
 						instanceRole: user.instanceRole,
 						teams,
+						totpEnabled: totp.totpEnabled,
 						expiresIn: Math.max(0, payload.exp - current),
 					});
 				}
@@ -77,12 +81,14 @@ export const authRoutes = new Elysia()
 					await blacklistRefreshToken(rt);
 					await issueSession(user, { dequel_session, dequel_refresh }, isSecure);
 					const teams = await listTeamsForUser(user.id);
+					const totp = await getUserTotpState(user.id);
 					return ok({
 						authenticated: true,
 						username: user.username,
 						userId: user.id,
 						instanceRole: user.instanceRole,
 						teams,
+						totpEnabled: totp.totpEnabled,
 						expiresIn: 900,
 					});
 				}

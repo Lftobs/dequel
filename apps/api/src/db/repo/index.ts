@@ -250,6 +250,16 @@ export {
 	updateTeam,
 	updateTeamMemberRole,
 } from "./teams";
+export type { TotpSetup, TotpState } from "./totp";
+export {
+	consumeRecoveryCode,
+	consumeTotpCode,
+	disableTotp,
+	enableTotp,
+	getUserTotpState,
+	setupTotpSecret,
+	TotpError,
+} from "./totp";
 export {
 	assertValidPassword,
 	assertValidUsername,

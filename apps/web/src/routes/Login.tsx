@@ -2,13 +2,16 @@ import { Link } from "@tanstack/react-router";
 import { Activity, ArrowRight, Lock, RefreshCw, Shield, Terminal, User } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import * as api from "../api/client";
+import type { TotpChallengeResponse } from "../api/client";
 import { DequelLogo } from "../components/DequelLogo";
+import { LoginTotpStep } from "../components/auth/LoginTotpStep";
 
 export function Login() {
 	const [username, setUsername] = useState("");
 	const [password, setPassword] = useState("");
 	const [error, setError] = useState("");
 	const [loading, setLoading] = useState(false);
+	const [totpChallenge, setTotpChallenge] = useState<TotpChallengeResponse | null>(null);
 
 	const handleSubmit = async (e: FormEvent) => {
 		e.preventDefault();
@@ -16,6 +19,10 @@ export function Login() {
 		setLoading(true);
 		try {
 			const res = await api.login(username, password);
+			if ("requiresTotp" in res) {
+				setTotpChallenge(res);
+				return;
+			}
 			if (res.username) {
 				window.location.href = "/";
 			}
@@ -57,7 +64,7 @@ export function Login() {
 							<div className="flex items-center justify-between border-b border-[#1a1a1f] pb-3">
 								<span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
 									<Shield className="h-3.5 w-3.5 text-zinc-400" />
-									Security Gateway
+									{totpChallenge ? "Two-Factor Verification" : "Security Gateway"}
 								</span>
 								<span className="flex items-center gap-1 text-[9px] text-emerald-400 font-medium">
 									<span className="w-1 h-1 rounded-full bg-emerald-500 animate-pulse" />
@@ -65,67 +72,89 @@ export function Login() {
 								</span>
 							</div>
 
-							<form onSubmit={handleSubmit} className="space-y-3.5">
-								<div className="space-y-1.5">
-									<label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-wider">Username</label>
-									<div className="relative">
-										<User className="absolute left-3 top-2.5 h-4 w-4 text-zinc-600" />
-										<input
-											type="text"
-											value={username}
-											onChange={(e) => setUsername(e.target.value)}
-											className="w-full pl-9 pr-4 py-2 rounded-lg border border-[#222227] bg-[#121214] text-zinc-200 text-xs placeholder-zinc-700 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500/20 transition-all"
-											placeholder="Username"
-											required
-										/>
+							{totpChallenge ? (
+								<div className="space-y-3.5">
+									<div className="space-y-1">
+										<h2 className="text-sm font-bold tracking-tight text-zinc-100">Enter your two-factor code</h2>
+										<p className="text-zinc-500 text-xs leading-normal">
+											Your account is protected with two-factor auth. Enter the current code from your authenticator
+											app, or use one of your recovery codes.
+										</p>
 									</div>
+									<LoginTotpStep
+										totpChallengeToken={totpChallenge.totpChallengeToken}
+										onBack={() => setTotpChallenge(null)}
+									/>
 								</div>
-
-								<div className="space-y-1.5">
-									<label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-wider">Password</label>
-									<div className="relative">
-										<Lock className="absolute left-3 top-2.5 h-4 w-4 text-zinc-600" />
-										<input
-											type="password"
-											value={password}
-											onChange={(e) => setPassword(e.target.value)}
-											className="w-full pl-9 pr-4 py-2 rounded-lg border border-[#222227] bg-[#121214] text-zinc-200 text-xs placeholder-zinc-700 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500/20 transition-all"
-											placeholder="Password"
-											required
-										/>
+							) : (
+								<form onSubmit={handleSubmit} className="space-y-3.5">
+									<div className="space-y-1.5">
+										<label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-wider">
+											Username
+										</label>
+										<div className="relative">
+											<User className="absolute left-3 top-2.5 h-4 w-4 text-zinc-600" />
+											<input
+												type="text"
+												value={username}
+												onChange={(e) => setUsername(e.target.value)}
+												className="w-full pl-9 pr-4 py-2 rounded-lg border border-[#222227] bg-[#121214] text-zinc-200 text-xs placeholder-zinc-700 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500/20 transition-all"
+												placeholder="Username"
+												required
+											/>
+										</div>
 									</div>
-								</div>
 
-								{error && (
-									<p className="text-[11px] text-rose-400 bg-rose-500/5 rounded-lg px-3 py-2 border border-rose-500/10 leading-normal">
-										{error}
-									</p>
-								)}
+									<div className="space-y-1.5">
+										<label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-wider">
+											Password
+										</label>
+										<div className="relative">
+											<Lock className="absolute left-3 top-2.5 h-4 w-4 text-zinc-600" />
+											<input
+												type="password"
+												value={password}
+												onChange={(e) => setPassword(e.target.value)}
+												className="w-full pl-9 pr-4 py-2 rounded-lg border border-[#222227] bg-[#121214] text-zinc-200 text-xs placeholder-zinc-700 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500/20 transition-all"
+												placeholder="Password"
+												required
+											/>
+										</div>
+									</div>
 
-								<button
-									type="submit"
-									disabled={loading}
-									className="w-full py-2 px-4 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-xs font-semibold transition-all active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-1.5 group"
-								>
-									{loading ? (
-										<>
-											<RefreshCw className="h-3.5 w-3.5 animate-spin" />
-											Signing in...
-										</>
-									) : (
-										<>
-											Sign In
-											<ArrowRight className="h-3.5 w-3.5 group-hover:translate-x-0.5 transition-transform" />
-										</>
+									{error && (
+										<p className="text-[11px] text-rose-400 bg-rose-500/5 rounded-lg px-3 py-2 border border-rose-500/10 leading-normal">
+											{error}
+										</p>
 									)}
-								</button>
-							</form>
 
-							<div className="border-t border-[#1a1a1f] pt-3 text-center">
-								<Link to="/register" className="text-[11px] text-zinc-500 hover:text-orange-400 transition-colors">
-									Have an invitation? Create your account
-								</Link>
-							</div>
+									<button
+										type="submit"
+										disabled={loading}
+										className="w-full py-2 px-4 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-xs font-semibold transition-all active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-1.5 group"
+									>
+										{loading ? (
+											<>
+												<RefreshCw className="h-3.5 w-3.5 animate-spin" />
+												Signing in...
+											</>
+										) : (
+											<>
+												Sign In
+												<ArrowRight className="h-3.5 w-3.5 group-hover:translate-x-0.5 transition-transform" />
+											</>
+										)}
+									</button>
+								</form>
+							)}
+
+							{!totpChallenge && (
+								<div className="border-t border-[#1a1a1f] pt-3 text-center">
+									<Link to="/register" className="text-[11px] text-zinc-500 hover:text-orange-400 transition-colors">
+										Have an invitation? Create your account
+									</Link>
+								</div>
+							)}
 						</div>
 					</div>
 
