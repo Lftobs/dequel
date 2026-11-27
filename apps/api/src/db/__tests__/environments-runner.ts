@@ -1,13 +1,9 @@
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
 import { drizzle } from "drizzle-orm/node-postgres";
-import { Pool } from "pg";
 import { setDbProvider } from "../db-provider";
 import * as schema from "../schema";
+import { createRunnerDatabase } from "./runner-db";
 
-const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL ?? "postgresql://dequel:dequel@localhost:5433/dequel";
-
-const pool = new Pool({ connectionString: TEST_DATABASE_URL });
+const { pool, drop } = await createRunnerDatabase();
 const db = drizzle(pool, { schema });
 setDbProvider(async () => db);
 
@@ -27,18 +23,6 @@ const cleanup = async () => {
 		await pool.query(`DELETE FROM environments WHERE project_id = $1`, [id]);
 		await pool.query(`DELETE FROM projects WHERE id = $1`, [id]);
 	}
-};
-
-const applyMigrations = async () => {
-	const legacyColumn = await pool.query(
-		`SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'deployments' AND column_name = 'environment'`,
-	);
-	if ((legacyColumn.rowCount ?? 0) > 0) {
-		const sql42 = await readFile(join(import.meta.dir, "../migrations/0042_wave2_environments.sql"), "utf8");
-		await pool.query(sql42);
-	}
-	const sql43 = await readFile(join(import.meta.dir, "../migrations/0043_wave2_drop_legacy_environment.sql"), "utf8");
-	await pool.query(sql43);
 };
 
 const seedProject = async () => {
@@ -71,7 +55,6 @@ try {
 		updateEnvironment,
 	} = await import("../repo");
 
-	await applyMigrations();
 	await cleanup();
 	await seedProject();
 
@@ -251,7 +234,8 @@ try {
 } catch (err: any) {
 	console.error(err?.stack ?? String(err));
 	await cleanup();
+	await drop();
 	process.exit(1);
 } finally {
-	await pool.end();
+	await drop();
 }

@@ -1,13 +1,9 @@
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
 import { drizzle } from "drizzle-orm/node-postgres";
-import { Pool } from "pg";
+import { createRunnerDatabase } from "../../db/__tests__/runner-db";
 import { setDbProvider } from "../../db/db-provider";
 import * as schema from "../../db/schema";
 
-const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL ?? "postgresql://dequel:dequel@localhost:5433/dequel";
-
-const pool = new Pool({ connectionString: TEST_DATABASE_URL });
+const { pool, drop } = await createRunnerDatabase();
 const db = drizzle(pool, { schema });
 setDbProvider(async () => db);
 
@@ -17,18 +13,6 @@ const cleanup = async () => {
 	await pool.query("DELETE FROM team_members");
 	await pool.query("DELETE FROM teams");
 	await pool.query("DELETE FROM users");
-};
-
-const applyMigrations = async () => {
-	const usersTable = await pool.query(
-		`SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'users'`,
-	);
-	if ((usersTable.rowCount ?? 0) === 0) {
-		const sql44 = await readFile(join(import.meta.dir, "../../db/migrations/0044_wave2_teams.sql"), "utf8");
-		await pool.query(sql44);
-	}
-	const sql45 = await readFile(join(import.meta.dir, "../../db/migrations/0045_wave2_totp.sql"), "utf8");
-	await pool.query(sql45);
 };
 
 const expectThrows = async (fn: () => Promise<unknown>, name: string): Promise<string> => {
@@ -65,7 +49,6 @@ try {
 		verifyLocalUser,
 	} = await import("../../db/repo");
 
-	await applyMigrations();
 	await cleanup();
 
 	const results: any = {};
@@ -311,7 +294,8 @@ try {
 } catch (err: any) {
 	console.error(err?.stack ?? String(err));
 	await cleanup();
+	await drop();
 	process.exit(1);
 } finally {
-	await pool.end();
+	await drop();
 }

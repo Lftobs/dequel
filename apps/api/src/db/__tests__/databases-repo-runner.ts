@@ -1,9 +1,8 @@
 import { drizzle } from "drizzle-orm/node-postgres";
-import { Pool } from "pg";
 import { setDbProvider } from "../db-provider";
 import * as schema from "../schema";
+import { createRunnerDatabase } from "./runner-db";
 
-const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL ?? "postgresql://dequel:dequel@localhost:5433/dequel";
 const TABLE_NAMES = [
 	"agent_credentials",
 	"agent_jobs",
@@ -27,7 +26,7 @@ const TABLE_NAMES = [
 	"volumes",
 ];
 
-const pool = new Pool({ connectionString: TEST_DATABASE_URL });
+const { pool, drop } = await createRunnerDatabase();
 const db = drizzle(pool, { schema });
 setDbProvider(async () => db);
 
@@ -104,5 +103,5 @@ try {
 	);
 } finally {
 	await cleanup();
-	await pool.end();
+	await drop();
 }
