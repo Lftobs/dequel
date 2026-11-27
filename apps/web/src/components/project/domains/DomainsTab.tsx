@@ -3,7 +3,7 @@ import { Globe, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import * as api from "../../../api/client";
 import { useProject } from "../../../hooks/useProjects";
-import type { Domain } from "../../../types";
+import type { Domain, Environment } from "../../../types";
 import { StatusBadge } from "../../StatusBadge";
 import { Badge } from "../../ui/badge";
 import { Button } from "../../ui/button";
@@ -14,13 +14,14 @@ import { DomainFormDialog } from "./DomainFormDialog";
 
 interface DomainsTabProps {
 	projectId: string;
+	environment: Environment | null;
 }
 
-export function DomainsTab({ projectId }: DomainsTabProps) {
+export function DomainsTab({ projectId, environment }: DomainsTabProps) {
 	const { data: project } = useProject(projectId);
 	const { data: domains = [], refetch } = useQuery({
-		queryKey: ["domains", projectId],
-		queryFn: () => api.listDomains(projectId),
+		queryKey: ["domains", projectId, environment?.id ?? "all"],
+		queryFn: () => api.listDomains(projectId, environment?.id ?? undefined),
 	});
 	const { data: serverIp } = useQuery({
 		queryKey: ["server-ip"],
@@ -100,7 +101,9 @@ export function DomainsTab({ projectId }: DomainsTabProps) {
 					<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
 						<div>
 							<h2 className="text-lg font-semibold text-foreground">Domains</h2>
-							<p className="text-sm text-muted-foreground">Domains and subdomains linked to project endpoints.</p>
+							<p className="text-sm text-muted-foreground">
+								Domains and subdomains linked to project endpoints{environment ? ` in ${environment.name}` : ""}.
+							</p>
 						</div>
 						<Button
 							onClick={openCreate}
@@ -304,6 +307,7 @@ export function DomainsTab({ projectId }: DomainsTabProps) {
 				open={isAddOpen}
 				onOpenChange={setIsAddOpen}
 				projectId={projectId}
+				environmentId={environment?.id}
 				isCompose={project?.buildType === "compose"}
 				editing={editingDomain}
 				onSaved={handleSaved}

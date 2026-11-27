@@ -102,9 +102,10 @@ const projectRoute = createRoute({
 	getParentRoute: () => rootRoute,
 	path: "/project/$projectId",
 	component: ProjectPage,
-	validateSearch: (search: Record<string, unknown>) => ({
+	validateSearch: (search: Record<string, unknown>): { tab: string; section: string | undefined; env?: string } => ({
 		tab: (search.tab as string) || "deployments",
 		section: typeof search.section === "string" ? search.section : undefined,
+		env: typeof search.env === "string" ? search.env : undefined,
 	}),
 });
 

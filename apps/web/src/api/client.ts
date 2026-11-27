@@ -24,6 +24,7 @@ import { ApiError, apiFetch, BASE } from "./http";
 
 export * from "./auth";
 export * from "./databases";
+export * from "./environments";
 export * from "./http";
 export * from "./platform";
 
@@ -160,13 +161,19 @@ export const getProjectRequestMetrics = (projectId: string) =>
 	}>(`/projects/${projectId}/metrics/requests`);
 
 // Env Vars
-export const listEnvVars = (projectId: string, environment?: string) =>
-	apiFetch<EnvironmentVariable[]>(`/projects/${projectId}/env-vars${environment ? `?environment=${environment}` : ""}`);
+export const listEnvVars = (projectId: string, opts?: { environmentId?: string; environment?: string }) => {
+	const params = new URLSearchParams();
+	if (opts?.environmentId) params.set("environmentId", opts.environmentId);
+	else if (opts?.environment) params.set("environment", opts.environment);
+	const qs = params.toString();
+	return apiFetch<EnvironmentVariable[]>(`/projects/${projectId}/env-vars${qs ? `?${qs}` : ""}`);
+};
 export const createEnvVar = (
 	projectId: string,
 	data: {
 		key: string;
 		value: string;
+		environmentId?: string;
 		environment?: string;
 		scope?: string;
 	},
@@ -199,7 +206,8 @@ export const deleteVolume = (id: string) =>
 	});
 
 // Domains
-export const listDomains = (projectId: string) => apiFetch<Domain[]>(`/projects/${projectId}/domains`);
+export const listDomains = (projectId: string, environmentId?: string) =>
+	apiFetch<Domain[]>(`/projects/${projectId}/domains${environmentId ? `?environmentId=${environmentId}` : ""}`);
 export const createDomain = (
 	projectId: string,
 	domain: string,

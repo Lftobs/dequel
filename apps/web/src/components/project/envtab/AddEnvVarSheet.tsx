@@ -10,7 +10,6 @@ import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetT
 interface EnvVarEntry {
 	key: string;
 	value: string;
-	env: string;
 	scope: string;
 }
 
@@ -19,11 +18,19 @@ interface AddEnvVarSheetProps {
 	onOpenChange: (open: boolean) => void;
 	onSubmit: (vars: EnvVarEntry[]) => Promise<void>;
 	projectId?: string;
+	environmentName?: string;
 	onLinkedChange?: () => void;
 }
 
-export function AddEnvVarSheet({ open, onOpenChange, onSubmit, projectId, onLinkedChange }: AddEnvVarSheetProps) {
-	const [newVars, setNewVars] = useState<EnvVarEntry[]>([{ key: "", value: "", env: "", scope: "both" }]);
+export function AddEnvVarSheet({
+	open,
+	onOpenChange,
+	onSubmit,
+	projectId,
+	environmentName,
+	onLinkedChange,
+}: AddEnvVarSheetProps) {
+	const [newVars, setNewVars] = useState<EnvVarEntry[]>([{ key: "", value: "", scope: "both" }]);
 	const queryClient = useQueryClient();
 
 	const { data: sharedVars = [] } = useQuery({
@@ -53,16 +60,16 @@ export function AddEnvVarSheet({ open, onOpenChange, onSubmit, projectId, onLink
 		const validVars = newVars.filter((v) => v.key.trim() && v.value.trim());
 		if (validVars.length === 0) return;
 		await onSubmit(validVars);
-		setNewVars([{ key: "", value: "", env: "", scope: "both" }]);
+		setNewVars([{ key: "", value: "", scope: "both" }]);
 	};
 
 	const close = () => {
 		onOpenChange(false);
-		setNewVars([{ key: "", value: "", env: "", scope: "both" }]);
+		setNewVars([{ key: "", value: "", scope: "both" }]);
 	};
 
 	const addRow = () => {
-		setNewVars((prev) => [...prev, { key: "", value: "", env: "", scope: "both" }]);
+		setNewVars((prev) => [...prev, { key: "", value: "", scope: "both" }]);
 	};
 
 	const removeRow = (index: number) => {
@@ -86,7 +93,7 @@ export function AddEnvVarSheet({ open, onOpenChange, onSubmit, projectId, onLink
 					<SheetTitle>Add Environment Variables</SheetTitle>
 					<SheetDescription>
 						Store configuration keys that will be injected into your service deployments. You can add multiple variables
-						at once.
+						at once{environmentName ? `, scoped to the ${environmentName} environment` : ""}.
 					</SheetDescription>
 				</SheetHeader>
 
@@ -168,22 +175,6 @@ export function AddEnvVarSheet({ open, onOpenChange, onSubmit, projectId, onLink
 										className="h-9 bg-[#0d0d11] border-input focus:ring-1 focus:ring-primary text-xs font-semibold rounded-lg"
 										required
 									/>
-								</div>
-
-								<div className="space-y-1">
-									<label className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">
-										Environment Scope (Optional)
-									</label>
-									<select
-										value={v.env}
-										onChange={(e) => updateRow(index, "env", e.target.value)}
-										className="flex h-9 w-full rounded-lg border border-input bg-[#0d0d11] px-3 py-1.5 text-xs shadow-sm text-foreground focus:outline-none focus:ring-1 focus:ring-primary focus:border-transparent"
-									>
-										<option value="">All Environments</option>
-										<option value="production">Production</option>
-										<option value="preview">Preview</option>
-										<option value="development">Development</option>
-									</select>
 								</div>
 
 								<div className="space-y-1">

@@ -1,9 +1,10 @@
-import { useLocation, useNavigate } from "@tanstack/react-router";
+import { useNavigate, useSearch } from "@tanstack/react-router";
 import { ArrowLeft, FolderKanban } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { AlertsTab } from "../components/project/alerts/AlertsTab";
 import { DeploymentsTab } from "../components/project/deployments/DeploymentsTab";
 import { DomainsTab } from "../components/project/domains/DomainsTab";
+import { EnvironmentSwitcher } from "../components/project/environments/EnvironmentSwitcher";
 import { EnvVarsTab } from "../components/project/envtab/EnvVarsTab";
 import { LogsTab } from "../components/project/logs/LogsTab";
 import { ObservabilityTab } from "../components/project/observability/ObservabilityTab";
@@ -14,16 +15,41 @@ import { Button } from "../components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
 import { useDeployments } from "../hooks/useDeployments";
 import { useProject } from "../hooks/useProjects";
+import type { Environment } from "../types";
+
+interface ProjectSearch {
+	tab?: string;
+	section?: string;
+	env?: string;
+}
 
 export function ProjectDetail({ projectId }: { projectId: string }) {
 	const { data: project, isLoading } = useProject(projectId);
 	const { data: deploymentsData } = useDeployments(projectId, 0, 10);
 	const navigate = useNavigate();
-	const location = useLocation();
-	const searchParams = new URLSearchParams(location.search);
-	const rawTab = searchParams.get("tab") || "deployments";
+	const search = useSearch({ strict: false }) as ProjectSearch;
+	const rawTab = search.tab || "deployments";
 	const activeTab = rawTab === "compose" ? "settings" : rawTab;
 	const tabsListRef = useRef<HTMLDivElement>(null);
+
+	const environments = (project?.environments ?? [])
+		.slice()
+		.sort((a, b) => (a.slug === "production" ? 0 : 1) - (b.slug === "production" ? 0 : 1));
+	const requestedEnvSlug = search.env || "production";
+	const selectedEnvironment: Environment | null =
+		environments.find((e) => e.slug === requestedEnvSlug) ??
+		environments.find((e) => e.slug === "production") ??
+		environments[0] ??
+		null;
+	const selectedSlug = selectedEnvironment?.slug ?? "production";
+
+	const handleEnvSelect = (slug: string) => {
+		navigate({ search: { ...search, env: slug } as any });
+	};
+
+	const handleTabChange = (val: string) => {
+		navigate({ search: { tab: val, env: selectedSlug } as any });
+	};
 
 	useEffect(() => {
 		if (!tabsListRef.current) return;
@@ -100,7 +126,16 @@ export function ProjectDetail({ projectId }: { projectId: string }) {
 				</div>
 			</div>
 
-			<Tabs value={activeTab} onValueChange={(val) => navigate({ search: { tab: val } as any })} className="space-y-4">
+			<div className="mb-5">
+				<EnvironmentSwitcher
+					projectId={projectId}
+					environments={environments}
+					selected={selectedEnvironment}
+					onSelect={handleEnvSelect}
+				/>
+			</div>
+
+			<Tabs value={activeTab} onValueChange={handleTabChange} className="space-y-4">
 				<TabsList ref={tabsListRef} className="mb-6">
 					<TabsTrigger value="deployments">Deployments</TabsTrigger>
 					<TabsTrigger value="env-vars">Env Vars</TabsTrigger>
@@ -114,16 +149,16 @@ export function ProjectDetail({ projectId }: { projectId: string }) {
 				</TabsList>
 
 				<TabsContent value="deployments">
-					<DeploymentsTab projectId={projectId} />
+					<DeploymentsTab projectId={projectId} environment={selectedEnvironment} />
 				</TabsContent>
 				<TabsContent value="env-vars">
-					<EnvVarsTab projectId={projectId} />
+					<EnvVarsTab projectId={projectId} environment={selectedEnvironment} />
 				</TabsContent>
 				<TabsContent value="volumes">
 					<VolumesTab projectId={projectId} />
 				</TabsContent>
 				<TabsContent value="domains">
-					<DomainsTab projectId={projectId} />
+					<DomainsTab projectId={projectId} environment={selectedEnvironment} />
 				</TabsContent>
 				<TabsContent value="scaling">
 					<ScalingTab projectId={projectId} />

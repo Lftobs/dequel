@@ -11,6 +11,7 @@ import { DeploymentDuration, DeploymentLogs, depDisplayName, formatTimeAgo } fro
 
 interface DeploymentHistoryProps {
 	deployments: any[];
+	emptyMessage?: string;
 	page: number;
 	totalPages: number;
 	totalDeployments: number;
@@ -26,6 +27,7 @@ interface DeploymentHistoryProps {
 
 export function DeploymentHistory({
 	deployments,
+	emptyMessage,
 	page,
 	totalPages,
 	totalDeployments,
@@ -48,6 +50,9 @@ export function DeploymentHistory({
 		<>
 			<div className="rounded-xl border border-border bg-card overflow-hidden">
 				<div className="md:hidden divide-y divide-border">
+					{deployments.length === 0 && (
+						<div className="p-6 text-center text-sm text-muted-foreground">{emptyMessage ?? "No deployments"}</div>
+					)}
 					{deployments.map((dep) => (
 						// biome-ignore lint/a11y/noStaticElementInteractions: selection card with nested interactive buttons
 						// biome-ignore lint/a11y/useKeyWithClickEvents: selection card with nested interactive buttons
@@ -181,6 +186,14 @@ export function DeploymentHistory({
 										</Badge>
 									) : null}
 									<span className="text-[11px] capitalize">{dep.sourceType}</span>
+									{!dep.environmentId && (
+										<Badge
+											variant="outline"
+											className="text-[9px] uppercase px-1.5 py-0 border-border text-muted-foreground"
+										>
+											No environment
+										</Badge>
+									)}
 								</div>
 								<DeploymentDuration deployment={dep} />
 							</div>
@@ -202,6 +215,13 @@ export function DeploymentHistory({
 							</TableRow>
 						</TableHeader>
 						<TableBody>
+							{deployments.length === 0 && (
+								<TableRow>
+									<TableCell colSpan={7} className="py-8 text-center text-sm text-muted-foreground">
+										{emptyMessage ?? "No deployments"}
+									</TableCell>
+								</TableRow>
+							)}
 							{deployments.map((dep) => (
 								<TableRow
 									key={dep.id}
@@ -221,7 +241,19 @@ export function DeploymentHistory({
 									<TableCell className="font-mono text-xs text-muted-foreground">
 										{depDisplayName(projectName, dep.id)}
 									</TableCell>
-									<TableCell className="text-xs text-muted-foreground">{dep.sourceType}</TableCell>
+									<TableCell className="text-xs text-muted-foreground">
+										<div className="flex items-center gap-1.5">
+											{dep.sourceType}
+											{!dep.environmentId && (
+												<Badge
+													variant="outline"
+													className="text-[9px] uppercase px-1.5 py-0 border-border text-muted-foreground"
+												>
+													No environment
+												</Badge>
+											)}
+										</div>
+									</TableCell>
 									<TableCell>
 										{dep.branch ? (
 											<Badge variant="outline" className="text-xs">

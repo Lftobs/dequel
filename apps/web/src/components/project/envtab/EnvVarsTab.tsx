@@ -3,7 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import * as api from "../../../api/client";
 import { useDeployments, useRedeployDeployment } from "../../../hooks/useDeployments";
-import type { EnvVarScope } from "../../../types";
+import type { Environment, EnvVarScope } from "../../../types";
 import { AddEnvVarSheet } from "./AddEnvVarSheet";
 import { DeleteEnvVarDialog } from "./DeleteEnvVarDialog";
 import { EmptyEnvState } from "./EmptyEnvState";
@@ -14,21 +14,25 @@ import { RedeployBanner } from "./RedeployBanner";
 
 interface EnvVarsTabProps {
 	projectId: string;
+	environment: Environment | null;
 }
 
-export function EnvVarsTab({ projectId }: EnvVarsTabProps) {
+export function EnvVarsTab({ projectId, environment }: EnvVarsTabProps) {
 	const { data: envVars = [], refetch } = useQuery({
-		queryKey: ["env-vars", projectId],
-		queryFn: () => api.listEnvVars(projectId),
+		queryKey: ["env-vars", projectId, environment?.id ?? "all"],
+		queryFn: () => api.listEnvVars(projectId, environment ? { environmentId: environment.id } : undefined),
 	});
 
 	const { data: deploymentsData } = useDeployments(projectId, 0, 50);
 	const redeploy = useRedeployDeployment();
 	const navigate = useNavigate();
 	const inProgressStatuses = new Set(["pending", "building", "deploying"]);
+	const scopedDeployments = (deploymentsData?.items ?? []).filter(
+		(d) => !environment || d.environmentId === environment.id,
+	);
 	const targetDeployment =
-		deploymentsData?.items?.find((d) => d.status === "running") ||
-		deploymentsData?.items?.find((d) => d.status && !inProgressStatuses.has(d.status));
+		scopedDeployments.find((d) => d.status === "running") ||
+		scopedDeployments.find((d) => d.status && !inProgressStatuses.has(d.status));
 
 	const [isAddOpen, setIsAddOpen] = useState(false);
 	const [isImportOpen, setIsImportOpen] = useState(false);
@@ -113,13 +117,13 @@ export function EnvVarsTab({ projectId }: EnvVarsTabProps) {
 		});
 	};
 
-	const handleAddVars = async (vars: { key: string; value: string; env: string; scope: string }[]) => {
+	const handleAddVars = async (vars: { key: string; value: string; scope: string }[]) => {
 		await Promise.all(
 			vars.map((v) =>
 				api.createEnvVar(projectId, {
 					key: v.key.trim(),
 					value: v.value.trim(),
-					environment: v.env.trim() || undefined,
+					environmentId: environment?.id,
 					scope: v.scope || undefined,
 				}),
 			),
@@ -130,7 +134,7 @@ export function EnvVarsTab({ projectId }: EnvVarsTabProps) {
 	};
 
 	const handleImportVars = async (vars: { key: string; value: string }[]) => {
-		await Promise.all(vars.map((entry) => api.createEnvVar(projectId, entry)));
+		await Promise.all(vars.map((entry) => api.createEnvVar(projectId, { ...entry, environmentId: environment?.id })));
 		await refetch();
 		setShowRedeployPrompt(true);
 	};
@@ -140,7 +144,7 @@ export function EnvVarsTab({ projectId }: EnvVarsTabProps) {
 		try {
 			await redeploy.mutateAsync(targetDeployment.id);
 			setShowRedeployPrompt(false);
-			navigate({ search: { tab: "deployments" } as any });
+			navigate({ search: { tab: "deployments", env: environment?.slug ?? "production" } as any });
 		} catch (err) {
 			console.error("Failed to redeploy", err);
 		}
@@ -193,6 +197,7 @@ export function EnvVarsTab({ projectId }: EnvVarsTabProps) {
 				onOpenChange={setIsAddOpen}
 				onSubmit={handleAddVars}
 				projectId={projectId}
+				environmentName={environment?.name}
 				onLinkedChange={() => setShowRedeployPrompt(true)}
 			/>
 

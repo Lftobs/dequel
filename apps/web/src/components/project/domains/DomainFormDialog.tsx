@@ -9,6 +9,7 @@ interface DomainFormDialogProps {
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
 	projectId: string;
+	environmentId?: string;
 	isCompose: boolean;
 	editing: Domain | null;
 	onSaved: (domain: string) => void;
@@ -75,6 +76,7 @@ export function DomainFormDialog({
 	open,
 	onOpenChange,
 	projectId,
+	environmentId,
 	isCompose,
 	editing,
 	onSaved,
@@ -132,7 +134,7 @@ export function DomainFormDialog({
 				}
 				await api.updateDomain(editing.id, update);
 			} else {
-				await api.createDomainAdvanced(projectId, payload);
+				await api.createDomainAdvanced(projectId, { ...payload, environmentId });
 			}
 			onSaved(payload.domain);
 			onOpenChange(false);

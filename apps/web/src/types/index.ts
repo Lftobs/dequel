@@ -1,3 +1,7 @@
+import type { Environment } from "./environments";
+
+export * from "./environments";
+
 export type DeploymentStatus = "pending" | "building" | "deploying" | "running" | "failed" | "inactive";
 export type SourceType = "git" | "upload" | "image" | "compose";
 export type LogStage = "build" | "deploy" | "system";
@@ -81,6 +85,7 @@ export interface Project {
 	maintenanceEnabled: boolean;
 	maintenanceMessage: string | null;
 	hasGithubToken?: boolean;
+	environments?: Environment[];
 	createdAt: string;
 	updatedAt: string;
 }
@@ -128,6 +133,7 @@ export interface CreateProjectInput {
 export interface Deployment {
 	id: string;
 	projectId: string | null;
+	serverId: string | null;
 	sourceType: SourceType;
 	sourceRef: string;
 	status: DeploymentStatus;
@@ -139,21 +145,11 @@ export interface Deployment {
 	commitSha: string | null;
 	replicas: number;
 	environment: string | null;
+	environmentId: string | null;
+	environmentName: string | null;
+	environmentSlug: string | null;
 	failureReason: string | null;
 	finishedAt: string | null;
-	createdAt: string;
-	updatedAt: string;
-}
-
-export type EnvVarScope = "runtime" | "build" | "both";
-
-export interface EnvironmentVariable {
-	id: string;
-	projectId: string;
-	key: string;
-	value: string | null;
-	environment: string;
-	scope: EnvVarScope;
 	createdAt: string;
 	updatedAt: string;
 }
@@ -220,6 +216,9 @@ export interface Domain {
 	pathPrefix: string | null;
 	stripPrefix: boolean;
 	rawSnippet: string | null;
+	environmentId: string | null;
+	environmentName: string | null;
+	environmentSlug: string | null;
 	createdAt: string;
 	updatedAt: string;
 }
@@ -227,6 +226,7 @@ export interface Domain {
 export interface CreateDomainInput {
 	domain: string;
 	type?: DomainType;
+	environmentId?: string;
 	targetService?: string | null;
 	targetPort?: number | null;
 	cloudflareProxied?: boolean;

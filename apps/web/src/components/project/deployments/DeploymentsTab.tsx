@@ -12,6 +12,8 @@ import {
 	useRollbackDeployment,
 } from "../../../hooks/useDeployments";
 import { useProject } from "../../../hooks/useProjects";
+import type { Environment } from "../../../types";
+import { cn } from "../../../lib/utils";
 import { Button } from "../../ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "../../ui/card";
 import { Input } from "../../ui/input";
@@ -24,14 +26,22 @@ const PAGE_SIZE = 5;
 
 interface DeploymentsTabProps {
 	projectId: string;
+	environment: Environment | null;
 }
 
-export function DeploymentsTab({ projectId }: DeploymentsTabProps) {
+export function DeploymentsTab({ projectId, environment }: DeploymentsTabProps) {
 	const navigate = useNavigate();
 	const { data: project } = useProject(projectId);
 	const [page, setPage] = useState(0);
 	const { data, isLoading } = useDeployments(projectId, page, PAGE_SIZE);
 	const deployments = data?.items ?? [];
+	const environmentId = environment?.id ?? null;
+	const envSlug = environment?.slug ?? "production";
+	const visibleDeployments = environment
+		? deployments.filter(
+				(d) => d.environmentId === environment.id || (!d.environmentId && environment.slug === "production"),
+			)
+		: deployments;
 	const totalDeployments = data?.total ?? 0;
 	const totalPages = Math.max(1, Math.ceil(totalDeployments / PAGE_SIZE));
 	const createDeployment = useCreateDeployment();
@@ -43,7 +53,6 @@ export function DeploymentsTab({ projectId }: DeploymentsTabProps) {
 	const [sourceType, setSourceType] = useState<"git" | "upload" | "compose" | "image">("git");
 	const [gitUrl, setGitUrl] = useState("");
 	const [branch, setBranch] = useState("");
-	const [environment, setEnvironment] = useState("");
 	const [showGitSwitch, setShowGitSwitch] = useState(false);
 	const [switchGitUrl, setSwitchGitUrl] = useState("");
 	const [switchBranch, setSwitchBranch] = useState("");
@@ -114,12 +123,13 @@ export function DeploymentsTab({ projectId }: DeploymentsTabProps) {
 
 	useEffect(() => {
 		if (!project) return;
+		const defaultBranch = environment?.branch ?? project.repoBranch ?? "";
 		setGitUrl(project.repoUrl ?? "");
-		setBranch(project.repoBranch ?? "");
+		setBranch(defaultBranch);
 		setSourceType(project.sourceType === "image" ? "image" : project.repoUrl ? "git" : "upload");
 		setSwitchGitUrl(project.repoUrl ?? "");
-		setSwitchBranch(project.repoBranch ?? "");
-	}, [project?.repoUrl, project?.repoBranch, project]);
+		setSwitchBranch(defaultBranch);
+	}, [project?.repoUrl, project?.repoBranch, project, environment?.branch, environment?.id]);
 
 	useEffect(() => {
 		if (autoDeployedRef.current || isLoading || totalDeployments > 0 || !project?.repoUrl) return;
@@ -128,10 +138,21 @@ export function DeploymentsTab({ projectId }: DeploymentsTabProps) {
 		form.set("sourceType", "git");
 		form.set("projectId", projectId);
 		form.set("gitUrl", project.repoUrl);
-		if (project.repoBranch) form.set("branch", project.repoBranch);
+		if (environmentId) form.set("environmentId", environmentId);
+		const autoBranch = environment?.branch ?? project.repoBranch;
+		if (autoBranch) form.set("branch", autoBranch);
 		setIsAutoDeploying(true);
 		createDeployment.mutateAsync(form).finally(() => setIsAutoDeploying(false));
-	}, [totalDeployments, project?.repoUrl, project?.repoBranch, projectId, createDeployment, isLoading]);
+	}, [
+		totalDeployments,
+		project?.repoUrl,
+		project?.repoBranch,
+		projectId,
+		createDeployment,
+		isLoading,
+		environmentId,
+		environment?.branch,
+	]);
 
 	const canEditSource = totalDeployments === 0;
 	const canUpdateDeployment = sourceType === "upload" || sourceType === "compose";
@@ -142,7 +163,7 @@ export function DeploymentsTab({ projectId }: DeploymentsTabProps) {
 		const form = new FormData();
 		form.set("sourceType", sourceType);
 		if (projectId) form.set("projectId", projectId);
-		if (environment) form.set("environment", environment);
+		if (environmentId) form.set("environmentId", environmentId);
 		if (clearCache) form.set("clearCache", "true");
 		if (branch) form.set("branch", branch);
 		if ((sourceType as string) === "git") {
@@ -155,8 +176,7 @@ export function DeploymentsTab({ projectId }: DeploymentsTabProps) {
 		}
 		await createDeployment.mutateAsync(form);
 		setGitUrl("");
-		setBranch("");
-		setEnvironment("");
+		setBranch(environment?.branch ?? "");
 		setClearCache(false);
 		setSourceType("git");
 	};
@@ -165,9 +185,8 @@ export function DeploymentsTab({ projectId }: DeploymentsTabProps) {
 		const form = new FormData();
 		form.set("sourceType", "image");
 		form.set("projectId", projectId);
-		if (environment) form.set("environment", environment);
+		if (environmentId) form.set("environmentId", environmentId);
 		await createDeployment.mutateAsync(form);
-		setEnvironment("");
 	};
 
 	const handleSwitchToGit = async () => {
@@ -175,6 +194,7 @@ export function DeploymentsTab({ projectId }: DeploymentsTabProps) {
 		const form = new FormData();
 		form.set("sourceType", "git");
 		form.set("projectId", projectId);
+		if (environmentId) form.set("environmentId", environmentId);
 		form.set("gitUrl", switchGitUrl.trim());
 		if (switchBranch.trim()) form.set("branch", switchBranch.trim());
 		await createDeployment.mutateAsync(form);
@@ -187,6 +207,7 @@ export function DeploymentsTab({ projectId }: DeploymentsTabProps) {
 	const handleManualDeploy = async (form: FormData) => {
 		form.set("sourceType", "git");
 		if (projectId) form.set("projectId", projectId);
+		if (environmentId) form.set("environmentId", environmentId);
 		await createDeployment.mutateAsync(form);
 	};
 
@@ -232,7 +253,7 @@ export function DeploymentsTab({ projectId }: DeploymentsTabProps) {
 									</div>
 									<Button
 										type="button"
-										onClick={() => navigate({ search: { tab: "settings", section: "build" } as any })}
+										onClick={() => navigate({ search: { tab: "settings", section: "build", env: envSlug } as any })}
 										variant="outline"
 										size="sm"
 										className="w-full sm:w-auto border-[#33333b] text-zinc-300"
@@ -241,12 +262,6 @@ export function DeploymentsTab({ projectId }: DeploymentsTabProps) {
 									</Button>
 								</div>
 								<div className="flex flex-col sm:flex-row gap-2 pt-2">
-									<Input
-										placeholder="Environment (e.g. production)"
-										value={environment}
-										onChange={(e) => setEnvironment(e.target.value)}
-										className="flex-1"
-									/>
 									<Button
 										type="button"
 										onClick={handleDeployImage}
@@ -292,7 +307,7 @@ export function DeploymentsTab({ projectId }: DeploymentsTabProps) {
 									</div>
 									<Button
 										type="button"
-										onClick={() => navigate({ search: { tab: "settings", section: "compose" } as any })}
+										onClick={() => navigate({ search: { tab: "settings", section: "compose", env: envSlug } as any })}
 										className="w-full sm:w-auto bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs h-8 px-4 rounded-lg shadow-md flex items-center justify-center gap-1.5 shrink-0"
 									>
 										<Layers className="h-3.5 w-3.5" /> Manage Compose
@@ -314,8 +329,16 @@ export function DeploymentsTab({ projectId }: DeploymentsTabProps) {
 									</div>
 									<div className="text-left sm:text-right space-y-1 shrink-0">
 										<div className="text-xs text-muted-foreground font-medium uppercase tracking-wider">Branch</div>
-										<div className="text-xs bg-[#1a1a20] border border-[#33333b] text-zinc-300 px-2 py-1 rounded font-mono inline-block">
-											{project?.repoBranch || "main"}
+										<div
+											title={environment?.branch ? `Branch override from ${environment.name}` : undefined}
+											className={cn(
+												"text-xs px-2 py-1 rounded font-mono inline-block border",
+												environment?.branch
+													? "bg-amber-500/10 border-amber-500/30 text-amber-300"
+													: "bg-[#1a1a20] border-[#33333b] text-zinc-300",
+											)}
+										>
+											{(environment?.branch ?? project?.repoBranch) || "main"}
 										</div>
 									</div>
 								</div>
@@ -371,12 +394,6 @@ export function DeploymentsTab({ projectId }: DeploymentsTabProps) {
 							/>
 							<ClearCacheToggle checked={clearCache} onChange={setClearCache} id="clearCacheUpload" />
 							<div className="flex flex-col sm:flex-row gap-2">
-								<Input
-									placeholder="Environment (e.g. production)"
-									value={environment}
-									onChange={(e) => setEnvironment(e.target.value)}
-									className="flex-1"
-								/>
 								<Button
 									type="submit"
 									disabled={createDeployment.isPending || !canUpdateDeployment || isAutoDeploying}
@@ -415,7 +432,8 @@ export function DeploymentsTab({ projectId }: DeploymentsTabProps) {
 
 			{totalDeployments > 0 && (
 				<DeploymentHistory
-					deployments={deployments}
+					deployments={visibleDeployments}
+					emptyMessage={environment ? `No deployments in ${environment.name} on this page` : undefined}
 					page={page}
 					totalPages={totalPages}
 					totalDeployments={totalDeployments}
@@ -436,7 +454,7 @@ export function DeploymentsTab({ projectId }: DeploymentsTabProps) {
 				projectId={projectId}
 				projectName={project?.name ?? ""}
 				repoUrl={project?.repoUrl}
-				repoBranch={project?.repoBranch}
+				repoBranch={environment?.branch ?? project?.repoBranch}
 				isPending={createDeployment.isPending}
 				onDeploy={handleManualDeploy}
 			/>

@@ -73,7 +73,7 @@ export function DeploymentDetailPage({ projectId, deploymentId }: DeploymentDeta
 		navigate({
 			to: "/project/$projectId",
 			params: { projectId },
-			search: { tab: "deployments" } as any,
+			search: { tab: "deployments", env: deployment?.environmentSlug ?? "production" } as any,
 		});
 	};
 
@@ -119,6 +119,7 @@ export function DeploymentDetailPage({ projectId, deploymentId }: DeploymentDeta
 	const canDelete = !isRunning && !isPending && !isBuilding;
 
 	const displayName = depDisplayName(project?.name, deployment.id);
+	const environmentLabel = deployment.environmentName ?? deployment.environmentSlug ?? deployment.environment;
 
 	return (
 		<div className="space-y-6">
@@ -254,9 +255,7 @@ export function DeploymentDetailPage({ projectId, deploymentId }: DeploymentDeta
 						<div className="text-sm font-mono font-semibold text-foreground">
 							{deployment.commitSha ? deployment.commitSha.slice(0, 8) : "N/A"}
 						</div>
-						<div className="text-xs text-muted-foreground">
-							{deployment.environment ? `Env: ${deployment.environment}` : "production"}
-						</div>
+						<div className="text-xs text-muted-foreground">{environmentLabel ? `Env: ${environmentLabel}` : null}</div>
 					</CardContent>
 				</Card>
 
