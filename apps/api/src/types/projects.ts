@@ -55,6 +55,8 @@ export interface Project {
 	maintenanceEnabled: boolean;
 	maintenanceMessage: string | null;
 	hasGithubToken: boolean;
+	ownerUserId: string | null;
+	teamId: string | null;
 	createdAt: string;
 	updatedAt: string;
 }
@@ -98,6 +100,7 @@ export interface CreateProjectInput {
 	deployWebhookToken?: string | null;
 	maintenanceEnabled?: boolean;
 	maintenanceMessage?: string | null;
+	ownerUserId?: string | null;
 }
 
 export type EnvVarScope = "runtime" | "build" | "both";

@@ -19,6 +19,7 @@ import { openApiRoutes } from "./openapi";
 import { projectsRoutes } from "./projects";
 import { projectAutomationRoutes } from "./projects/automation";
 import { projectComposeRoutes } from "./projects/compose";
+import { projectLogRoutes } from "./projects/logs";
 import { projectStatusRoutes } from "./projects/status";
 import { prometheusRoutes } from "./prometheus";
 import { rateLimitMiddleware } from "./rate-limit";
@@ -72,6 +73,7 @@ export const apiRoutes = new Elysia({
 	.use(projectsRoutes)
 	.use(projectAutomationRoutes)
 	.use(projectComposeRoutes)
+	.use(projectLogRoutes)
 	.use(projectStatusRoutes)
 	.use(registriesRoutes)
 	.use(notificationsRoutes)

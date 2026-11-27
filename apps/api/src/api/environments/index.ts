@@ -9,17 +9,28 @@ import {
 	ProductionEnvironmentError,
 	updateEnvironment,
 } from "../../db/repo";
+import { guardEnvironmentAccess, guardProjectAccess } from "../../utils/access";
 import { created, fail, ok } from "../response";
 
 export const environmentsRoutes = new Elysia()
-	.get("/projects/:id/environments", async ({ params: { id }, set }) => {
+	.get("/projects/:id/environments", async ({ params: { id }, request, set }) => {
+		const guard = await guardProjectAccess(request, id, "read");
+		if (guard) {
+			set.status = guard.status;
+			return fail(guard.message);
+		}
 		if (!(await getProjectById(id))) {
 			set.status = 404;
 			return fail("Project not found");
 		}
 		return ok(await listEnvironmentsByProject(id));
 	})
-	.post("/projects/:id/environments", async ({ params: { id }, body, set }: any) => {
+	.post("/projects/:id/environments", async ({ params: { id }, body, request, set }: any) => {
+		const guard = await guardProjectAccess(request, id, "develop");
+		if (guard) {
+			set.status = guard.status;
+			return fail(guard.message);
+		}
 		if (!(await getProjectById(id))) {
 			set.status = 404;
 			return fail("Project not found");
@@ -45,7 +56,12 @@ export const environmentsRoutes = new Elysia()
 			throw error;
 		}
 	})
-	.patch("/environments/:id", async ({ params: { id }, body, set }: any) => {
+	.patch("/environments/:id", async ({ params: { id }, body, request, set }: any) => {
+		const guard = await guardEnvironmentAccess(request, id, "develop");
+		if (guard) {
+			set.status = guard.status;
+			return fail(guard.message);
+		}
 		try {
 			const environment = await updateEnvironment(id, {
 				name: body?.name !== undefined ? String(body.name) : undefined,
@@ -64,7 +80,12 @@ export const environmentsRoutes = new Elysia()
 			throw error;
 		}
 	})
-	.delete("/environments/:id", async ({ params: { id }, set }) => {
+	.delete("/environments/:id", async ({ params: { id }, request, set }) => {
+		const guard = await guardEnvironmentAccess(request, id, "admin");
+		if (guard) {
+			set.status = guard.status;
+			return fail(guard.message);
+		}
 		if (!(await getEnvironmentById(id))) {
 			set.status = 404;
 			return fail("Environment not found");

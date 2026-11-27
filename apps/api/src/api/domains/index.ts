@@ -13,6 +13,7 @@ import {
 	updateDomainValidation,
 } from "../../db/repo";
 import { isPort, SERVICE_NAME_RE } from "../../utils/validate";
+import { guardEnvironmentAccess, guardProjectAccess } from "../../utils/access";
 import { created, fail, ok } from "../response";
 
 const readScopeParams = (query: unknown) => {
@@ -22,6 +23,15 @@ const readScopeParams = (query: unknown) => {
 		environment: typeof input.environment === "string" ? input.environment.trim() : "",
 	};
 };
+
+const guardDomainAccess = (
+	request: Request,
+	domain: { projectId: string; environmentId: string | null },
+	capability: "read" | "develop",
+) =>
+	domain.environmentId
+		? guardEnvironmentAccess(request, domain.environmentId, capability, "Domain not found")
+		: guardProjectAccess(request, domain.projectId, capability, "Domain not found");
 
 const resolveListScope = async (projectId: string, query: unknown): Promise<string | undefined> => {
 	const scope = readScopeParams(query);
@@ -72,8 +82,16 @@ const checkTls = async (domain: string): Promise<boolean> => {
 };
 
 export const domainsRoutes = new Elysia()
-	.get("/projects/:id/domains", async ({ params, query, set }: any) => {
+	.get("/projects/:id/domains", async ({ params, query, request, set }: any) => {
 		try {
+			const scope = readScopeParams(query);
+			const guard = scope.environmentId
+				? await guardEnvironmentAccess(request, scope.environmentId, "read")
+				: await guardProjectAccess(request, params.id, "read");
+			if (guard) {
+				set.status = guard.status;
+				return fail(guard.message);
+			}
 			const environmentId = await resolveListScope(params.id, query);
 			return ok(await listDomains(params.id, environmentId));
 		} catch (error) {
@@ -84,7 +102,12 @@ export const domainsRoutes = new Elysia()
 			throw error;
 		}
 	})
-	.get("/projects/:id/domains/status", async ({ params, set }) => {
+	.get("/projects/:id/domains/status", async ({ params, request, set }) => {
+		const guard = await guardProjectAccess(request, params.id, "read");
+		if (guard) {
+			set.status = guard.status;
+			return fail(guard.message);
+		}
 		const project = await getProjectById(params.id);
 		if (!project) {
 			set.status = 404;
@@ -105,7 +128,16 @@ export const domainsRoutes = new Elysia()
 		);
 		return ok(results);
 	})
-	.post("/projects/:id/domains", async ({ params, body, set }: any) => {
+	.post("/projects/:id/domains", async ({ params, body, request, set }: any) => {
+		const requestedEnvironmentId =
+			typeof body?.environmentId === "string" && body.environmentId.trim() ? String(body.environmentId).trim() : "";
+		const guard = requestedEnvironmentId
+			? await guardEnvironmentAccess(request, requestedEnvironmentId, "develop")
+			: await guardProjectAccess(request, params.id, "develop");
+		if (guard) {
+			set.status = guard.status;
+			return fail(guard.message);
+		}
 		if (!body?.domain) {
 			set.status = 400;
 			return fail("domain is required");
@@ -181,19 +213,29 @@ export const domainsRoutes = new Elysia()
 		});
 		return created(domain);
 	})
-	.get("/domains/:id", async ({ params: { id }, set }) => {
+	.get("/domains/:id", async ({ params: { id }, request, set }) => {
 		const domain = await getDomainById(id);
 		if (!domain) {
 			set.status = 404;
 			return fail("Domain not found");
 		}
+		const guard = await guardDomainAccess(request, domain, "read");
+		if (guard) {
+			set.status = guard.status;
+			return fail(guard.message);
+		}
 		return ok(domain);
 	})
-	.post("/domains/:id/verify", async ({ params: { id }, set }) => {
+	.post("/domains/:id/verify", async ({ params: { id }, request, set }) => {
 		const domain = await getDomainById(id);
 		if (!domain) {
 			set.status = 404;
 			return fail("Domain not found");
+		}
+		const guard = await guardDomainAccess(request, domain, "develop");
+		if (guard) {
+			set.status = guard.status;
+			return fail(guard.message);
 		}
 		const { validateDomain, resolveServerIp } = await import("../../utils/dns");
 		const project = await getProjectById(domain.projectId);
@@ -215,11 +257,16 @@ export const domainsRoutes = new Elysia()
 			serverIp: ip,
 		});
 	})
-	.patch("/domains/:id", async ({ params: { id }, body, set }: any) => {
+	.patch("/domains/:id", async ({ params: { id }, body, request, set }: any) => {
 		const existing = await getDomainById(id);
 		if (!existing) {
 			set.status = 404;
 			return fail("Domain not found");
+		}
+		const guard = await guardDomainAccess(request, existing, "develop");
+		if (guard) {
+			set.status = guard.status;
+			return fail(guard.message);
 		}
 		if (body?.tlsMode && !["auto", "custom", "dns"].includes(body.tlsMode)) {
 			set.status = 400;
@@ -274,11 +321,16 @@ export const domainsRoutes = new Elysia()
 		}
 		return ok(updated);
 	})
-	.delete("/domains/:id", async ({ params: { id }, set }) => {
+	.delete("/domains/:id", async ({ params: { id }, request, set }) => {
 		const domain = await getDomainById(id);
 		if (!domain) {
 			set.status = 404;
 			return fail("Domain not found");
+		}
+		const guard = await guardDomainAccess(request, domain, "develop");
+		if (guard) {
+			set.status = guard.status;
+			return fail(guard.message);
 		}
 		const { removeFromCaddyRoute } = await import("../../utils/domain-verifier");
 		const project = await getProjectById(domain.projectId);

@@ -6,8 +6,10 @@ import {
 	getServerById,
 	listProjectsByTag,
 	regenerateDeployWebhookToken,
+	resolveAccess,
 	resolveRequestedEnvironmentId,
 } from "../../db/repo";
+import { isInstanceAdmin, guardProjectAccess, sessionUser } from "../../utils/access";
 import { resolveDefaultServerId } from "../../utils/server-default";
 import { created, fail, ok } from "../response";
 
@@ -69,7 +71,12 @@ const triggerProjectDeploy = async (projectId: string, opts: TriggerDeployOption
 };
 
 export const projectAutomationRoutes = new Elysia()
-	.post("/projects/:id/webhook-token", async ({ params: { id }, set }) => {
+	.post("/projects/:id/webhook-token", async ({ params: { id }, request, set }) => {
+		const guard = await guardProjectAccess(request, id, "develop");
+		if (guard) {
+			set.status = guard.status;
+			return fail(guard.message);
+		}
 		const token = await regenerateDeployWebhookToken(id);
 		if (!token) {
 			set.status = 404;
@@ -77,16 +84,29 @@ export const projectAutomationRoutes = new Elysia()
 		}
 		return ok({ token }, "Deploy webhook token regenerated");
 	})
-	.post("/projects/by-tag/:tag/deploy", async ({ params: { tag }, body, set }: any) => {
+	.post("/projects/by-tag/:tag/deploy", async ({ params: { tag }, body, request, set }: any) => {
 		const projects = await listProjectsByTag(String(tag).toLowerCase());
 		if (projects.length === 0) {
 			set.status = 404;
 			return fail(`No projects tagged ${tag}`);
 		}
 		const opts = readEnvironmentInput(body);
+		const actor = sessionUser(request);
+		const enforcePerProject = !!actor && !isInstanceAdmin(actor);
 		const deployments = [];
 		const failures: { projectId: string; error: string }[] = [];
 		for (const project of projects) {
+			if (enforcePerProject && actor) {
+				const access = await resolveAccess(actor.id, "project", project.id);
+				if (!access.canRead) {
+					failures.push({ projectId: project.id, error: "Project not found" });
+					continue;
+				}
+				if (!access.canMutate) {
+					failures.push({ projectId: project.id, error: "Developer access is required" });
+					continue;
+				}
+			}
 			try {
 				deployments.push(await triggerProjectDeploy(project.id, opts));
 			} catch (error) {

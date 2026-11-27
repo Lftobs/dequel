@@ -82,6 +82,8 @@ const mapProject = (row: typeof projects.$inferSelect): Project => {
 		maintenanceEnabled: Boolean(row.maintenanceEnabled),
 		maintenanceMessage: row.maintenanceMessage ?? null,
 		hasGithubToken: hasGitToken || !!(row.githubTokenEncrypted && row.githubTokenIv && row.githubTokenTag),
+		ownerUserId: row.ownerUserId ?? null,
+		teamId: row.teamId ?? null,
 		createdAt: formatTimestamp(row.createdAt),
 		updatedAt: formatTimestamp(row.updatedAt),
 	};
@@ -142,6 +144,7 @@ export const createProject = async (input: CreateProjectInput): Promise<Project>
 			deployWebhookToken: input.deployWebhookToken ?? randomUUID().replace(/-/g, ""),
 			maintenanceEnabled: input.maintenanceEnabled ?? false,
 			maintenanceMessage: input.maintenanceMessage ?? null,
+			ownerUserId: input.ownerUserId ?? null,
 			createdAt: timestamp,
 			updatedAt: timestamp,
 		})

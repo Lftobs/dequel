@@ -50,12 +50,14 @@ export {
 export {
 	appendLog,
 	countDeployments,
+	countDeploymentsForProjects,
 	createDeployment,
 	deleteDeploymentAndLogs,
 	getDeploymentById,
 	getLatestRunningDeployment,
 	getLogs,
 	listDeployments,
+	listDeploymentsForProjects,
 	updateDeploymentCommitSha,
 	updateDeploymentStatus,
 } from "./deployments";
@@ -174,6 +176,17 @@ export {
 	updateRouteStatus,
 	upsertRoute,
 } from "./routes";
+export type { AccessCapabilities, GrantAccessInput, ResourceAccessGrant } from "../../types";
+export {
+	AccessValidationError,
+	grantAccess,
+	listAccess,
+	listAccessForUser,
+	listReadableProjectIds,
+	NO_ACCESS,
+	resolveAccess,
+	revokeAccess,
+} from "./resource-access";
 export {
 	deleteScalingPolicy,
 	getScalingPolicy,

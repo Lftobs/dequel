@@ -63,3 +63,33 @@ export type InvitationLookup =
 	| { status: "not_found" }
 	| { status: "expired" }
 	| { status: "used" };
+
+export type ResourceAccessType = "project" | "environment";
+
+export type ResourceAccessRole = "admin" | "developer" | "viewer";
+
+export type ResolvedAccessRole = "instance_admin" | "owner" | "admin" | "developer" | "viewer" | "none";
+
+export interface AccessCapabilities {
+	role: ResolvedAccessRole;
+	canManageGrants: boolean;
+	canMutate: boolean;
+	canRead: boolean;
+}
+
+export interface ResourceAccessGrant {
+	id: string;
+	resourceType: ResourceAccessType;
+	resourceId: string;
+	userId: string;
+	role: ResourceAccessRole;
+	username: string;
+	createdAt: string;
+}
+
+export interface GrantAccessInput {
+	resourceType: ResourceAccessType;
+	resourceId: string;
+	userId: string;
+	role: ResourceAccessRole;
+}

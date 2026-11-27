@@ -10,6 +10,7 @@ import type {
 	Server,
 } from "../../types";
 import { created, fail, ok } from "../response";
+import { sessionUser } from "../../utils/access";
 import { getTemplate, listTemplates, type RenderedTemplate, renderCompose } from "./registry";
 import type { DeployTemplate } from "./types";
 
@@ -119,7 +120,7 @@ export const createTemplateRoutes = (overrides?: TemplateRouteOverrides): Elysia
 			}
 			return ok(templateMeta(template));
 		})
-		.post("/templates/:key/deployments", async ({ params: { key }, body, set }: any) => {
+		.post("/templates/:key/deployments", async ({ params: { key }, body, request, set }: any) => {
 			const template = getTemplate(key);
 			if (!template) {
 				set.status = 404;
@@ -189,6 +190,7 @@ export const createTemplateRoutes = (overrides?: TemplateRouteOverrides): Elysia
 				buildType: "compose",
 				composeService: template.service,
 				composePort: template.port,
+				ownerUserId: sessionUser(request)?.id ?? null,
 			});
 
 			let environmentId: string;

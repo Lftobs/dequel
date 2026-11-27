@@ -11,6 +11,7 @@ import {
 import { getProjectById, updateProject } from "../../db/repo/projects";
 import { getServerById } from "../../db/repo/servers";
 import { parseContainerTargetPort } from "../../orchestrator/compose";
+import { guardProjectAccess } from "../../utils/access";
 import { config } from "../../utils/config";
 import { safeSpawn } from "../../utils/process-exec";
 import { validateComposeServices } from "../../utils/validate";
@@ -190,7 +191,12 @@ export const ensureValidComposeArchive = async (project: any, preferredRef?: str
 };
 
 export const projectComposeRoutes = new Elysia()
-	.get("/projects/:id/compose", async ({ params: { id }, set }) => {
+	.get("/projects/:id/compose", async ({ params: { id }, request, set }) => {
+		const guard = await guardProjectAccess(request, id, "read");
+		if (guard) {
+			set.status = guard.status;
+			return fail(guard.message);
+		}
 		const project = await getProjectById(id);
 		if (!project) {
 			set.status = 404;
@@ -206,7 +212,12 @@ export const projectComposeRoutes = new Elysia()
 			composeServices: project.composeServices,
 		});
 	})
-	.put("/projects/:id/compose", async ({ params: { id }, body, set }: any) => {
+	.put("/projects/:id/compose", async ({ params: { id }, body, request, set }: any) => {
+		const guard = await guardProjectAccess(request, id, "develop");
+		if (guard) {
+			set.status = guard.status;
+			return fail(guard.message);
+		}
 		const project = await getProjectById(id);
 		if (!project) {
 			set.status = 404;

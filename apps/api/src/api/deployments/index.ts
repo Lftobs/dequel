@@ -1,16 +1,20 @@
 import { Elysia } from "elysia";
 import {
 	countDeployments,
+	countDeploymentsForProjects,
 	createDeployment,
 	getDeploymentById,
 	getLogs,
 	getProjectById,
 	getServerById,
 	listDeployments,
+	listDeploymentsForProjects,
+	listReadableProjectIds,
 } from "../../db/repo";
 import { executorFor } from "../../executors/dispatch";
 import { logBus } from "../../orchestrator/log-bus";
 import { readRuntimeLogs, runtimeLogFollowerArgs } from "../../orchestrator/runtime-logs";
+import { guardProjectAccess, isInstanceAdmin, sessionUser } from "../../utils/access";
 import { terminateWithEscalation } from "../../utils/process-exec";
 import { created, fail, ok } from "../response";
 import { createDeploymentHandler } from "./create";
@@ -18,30 +22,59 @@ import { createDeploymentHandler } from "./create";
 export { dispatchDeployment } from "./dispatch";
 
 export const deploymentsRoutes = new Elysia()
-	.get("/deployments", async ({ query, request }: any) => {
+	.get("/deployments", async ({ query, request, set }: any) => {
 		const offset = Number(query.offset) || 0;
 		const limit = Math.min(Number(query.limit) || 50, 100);
 		const projectId = (request as any).dequelProjectScopeOnly ? (request as any).dequelProjectScope : query.projectId;
 		if ((request as any).dequelProjectScopeOnly && query.projectId && query.projectId !== projectId) {
 			return ok({ items: [], total: 0, offset, limit });
 		}
+		const user = sessionUser(request);
+		if (user && !isInstanceAdmin(user)) {
+			if (projectId) {
+				const guard = await guardProjectAccess(request, projectId, "read");
+				if (guard) {
+					set.status = guard.status;
+					return fail(guard.message);
+				}
+			} else {
+				const readable = await listReadableProjectIds(user.id);
+				if (readable.size === 0) return ok({ items: [], total: 0, offset, limit });
+				const ids = [...readable];
+				const [items, total] = await Promise.all([
+					listDeploymentsForProjects(ids, offset, limit),
+					countDeploymentsForProjects(ids),
+				]);
+				return ok({ items, total, offset, limit });
+			}
+		}
 		const [items, total] = await Promise.all([listDeployments(projectId, offset, limit), countDeployments(projectId)]);
 		return ok({ items, total, offset, limit });
 	})
-	.get("/deployments/:id", async ({ params: { id }, set }) => {
+	.get("/deployments/:id", async ({ params: { id }, request, set }) => {
 		const deployment = await getDeploymentById(id);
 		if (!deployment) {
 			set.status = 404;
 			return fail("Deployment not found");
 		}
+		const guard = await guardProjectAccess(request, deployment.projectId, "read", "Deployment not found");
+		if (guard) {
+			set.status = guard.status;
+			return fail(guard.message);
+		}
 		return ok(deployment);
 	})
 	.post("/deployments", createDeploymentHandler)
-	.post("/deployments/:id/rollback", async ({ params: { id }, set }) => {
+	.post("/deployments/:id/rollback", async ({ params: { id }, request, set }) => {
 		const target = await getDeploymentById(id);
 		if (!target) {
 			set.status = 404;
 			return fail("Deployment not found");
+		}
+		const guard = await guardProjectAccess(request, target.projectId, "develop", "Deployment not found");
+		if (guard) {
+			set.status = guard.status;
+			return fail(guard.message);
 		}
 		if (!target.imageTag) {
 			set.status = 400;
@@ -75,11 +108,16 @@ export const deploymentsRoutes = new Elysia()
 			return fail(err.message || "Rollback failed");
 		}
 	})
-	.post("/deployments/:id/redeploy", async ({ params: { id }, set }) => {
+	.post("/deployments/:id/redeploy", async ({ params: { id }, request, set }) => {
 		const original = await getDeploymentById(id);
 		if (!original) {
 			set.status = 404;
 			return fail("Deployment not found");
+		}
+		const guard = await guardProjectAccess(request, original.projectId, "develop", "Deployment not found");
+		if (guard) {
+			set.status = guard.status;
+			return fail(guard.message);
 		}
 		if (original.status === "pending" || original.status === "building" || original.status === "deploying") {
 			set.status = 400;
@@ -114,11 +152,16 @@ export const deploymentsRoutes = new Elysia()
 		await dispatchDeployment(deployment, project, server);
 		return created(deployment);
 	})
-	.post("/deployments/:id/cancel", async ({ params: { id }, set }) => {
+	.post("/deployments/:id/cancel", async ({ params: { id }, request, set }) => {
 		const deployment = await getDeploymentById(id);
 		if (!deployment) {
 			set.status = 404;
 			return fail("Deployment not found");
+		}
+		const guard = await guardProjectAccess(request, deployment.projectId, "develop", "Deployment not found");
+		if (guard) {
+			set.status = guard.status;
+			return fail(guard.message);
 		}
 		if (deployment.status !== "pending" && deployment.status !== "building") {
 			set.status = 400;
@@ -133,11 +176,16 @@ export const deploymentsRoutes = new Elysia()
 		await executor.cancel({ deployment, server });
 		return ok(null, "Deployment cancelled");
 	})
-	.delete("/deployments/:id", async ({ params: { id }, set }) => {
+	.delete("/deployments/:id", async ({ params: { id }, request, set }) => {
 		const deployment = await getDeploymentById(id);
 		if (!deployment) {
 			set.status = 404;
 			return fail("Deployment not found");
+		}
+		const guard = await guardProjectAccess(request, deployment.projectId, "develop", "Deployment not found");
+		if (guard) {
+			set.status = guard.status;
+			return fail(guard.message);
 		}
 		if (deployment.status === "running") {
 			set.status = 400;
@@ -153,11 +201,16 @@ export const deploymentsRoutes = new Elysia()
 		await executor.destroy({ deployment, project, server });
 		return ok(null, "Deployment deleted");
 	})
-	.get("/deployments/:id/logs", async ({ params: { id }, set }) => {
+	.get("/deployments/:id/logs", async ({ params: { id }, request, set }) => {
 		const deployment = await getDeploymentById(id);
 		if (!deployment) {
 			set.status = 404;
 			return fail("Deployment not found");
+		}
+		const guard = await guardProjectAccess(request, deployment.projectId, "read", "Deployment not found");
+		if (guard) {
+			set.status = guard.status;
+			return fail(guard.message);
 		}
 		return ok(await getLogs(id));
 	})
@@ -166,6 +219,11 @@ export const deploymentsRoutes = new Elysia()
 		if (!deployment) {
 			set.status = 404;
 			return fail("Deployment not found");
+		}
+		const guard = await guardProjectAccess(request, deployment.projectId, "read", "Deployment not found");
+		if (guard) {
+			set.status = guard.status;
+			return fail(guard.message);
 		}
 		const encoder = new TextEncoder();
 		let unsubscribe = () => undefined;
@@ -207,11 +265,16 @@ export const deploymentsRoutes = new Elysia()
 			},
 		});
 	})
-	.get("/deployments/:id/runtime-logs", async ({ params: { id }, set }) => {
+	.get("/deployments/:id/runtime-logs", async ({ params: { id }, request, set }) => {
 		const deployment = await getDeploymentById(id);
 		if (!deployment) {
 			set.status = 404;
 			return fail("Deployment not found");
+		}
+		const guard = await guardProjectAccess(request, deployment.projectId, "read", "Deployment not found");
+		if (guard) {
+			set.status = guard.status;
+			return fail(guard.message);
 		}
 		try {
 			return ok(await readRuntimeLogs(deployment));
@@ -224,6 +287,11 @@ export const deploymentsRoutes = new Elysia()
 		if (!deployment) {
 			set.status = 404;
 			return fail("Deployment not found");
+		}
+		const guard = await guardProjectAccess(request, deployment.projectId, "read", "Deployment not found");
+		if (guard) {
+			set.status = guard.status;
+			return fail(guard.message);
 		}
 		const encoder = new TextEncoder();
 		let closed = false;

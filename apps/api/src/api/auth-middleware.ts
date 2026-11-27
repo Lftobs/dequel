@@ -1,4 +1,5 @@
 import type { Elysia } from "elysia";
+import { memberCanAccessPath } from "./member-surface";
 import { fail } from "./response";
 
 const BYPASS_PATHS = new Set([
@@ -26,7 +27,19 @@ export const authMiddleware = (app: Elysia) =>
 		if (match) {
 			const { verifyAccessToken } = await import("../utils/auth");
 			const payload = await verifyAccessToken(match[1]);
-			if (payload) return;
+			if (payload) {
+				const { resolveSessionUser } = await import("./auth/session");
+				const user = await resolveSessionUser(payload);
+				if (!user || user.disabledAt) {
+					set.status = 401;
+					return fail("Authentication required");
+				}
+				(request as any).dequelUser = user;
+				if (user.instanceRole !== "member") return;
+				if (memberCanAccessPath(path, request.method)) return;
+				set.status = 403;
+				return fail("Instance member role required");
+			}
 		}
 
 		const authHeader = request.headers.get("authorization");

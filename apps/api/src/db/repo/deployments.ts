@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, desc, eq, getTableColumns } from "drizzle-orm";
+import { and, desc, eq, getTableColumns, inArray } from "drizzle-orm";
 import type { CreateDeploymentInput, Deployment, DeploymentLog, DeploymentStatus, LogEvent } from "../../types";
 import { getDb } from "../db-provider";
 import { deploymentLogs, deployments, environments } from "../schema";
@@ -101,6 +101,29 @@ export const getLatestRunningDeployment = async (projectId: string): Promise<Dep
 		.limit(1)
 		.execute();
 	return row ? mapDeployment(row) : null;
+};
+
+export const listDeploymentsForProjects = async (
+	projectIds: string[],
+	offset = 0,
+	limit = 50,
+): Promise<Deployment[]> => {
+	if (projectIds.length === 0) return [];
+	const db = await getDb();
+	const rows = await deploymentQuery(db)
+		.where(inArray(deployments.projectId, projectIds))
+		.orderBy(desc(deployments.createdAt))
+		.limit(limit)
+		.offset(offset)
+		.execute();
+	return rows.map(mapDeployment);
+};
+
+export const countDeploymentsForProjects = async (projectIds: string[]): Promise<number> => {
+	if (projectIds.length === 0) return 0;
+	const db = await getDb();
+	const rows = await db.select().from(deployments).where(inArray(deployments.projectId, projectIds)).execute();
+	return rows.length;
 };
 
 export const countDeployments = async (projectId?: string): Promise<number> => {

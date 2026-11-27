@@ -3,11 +3,13 @@ import {
 	createEnvironmentVariable,
 	deleteEnvironmentVariable,
 	EnvironmentValidationError,
+	getEnvironmentVariableById,
 	getEnvironmentVariablePlaintext,
 	listEnvironmentVariables,
 	resolveRequestedEnvironmentId,
 	updateEnvironmentVariable,
 } from "../../db/repo";
+import { guardEnvironmentAccess, guardProjectAccess } from "../../utils/access";
 import { created, fail, ok } from "../response";
 
 const handleError = (e: unknown, set: any) => {
@@ -24,10 +26,26 @@ const readScopeParams = (query: unknown) => {
 	};
 };
 
+const guardVariableAccess = async (
+	request: Request,
+	variable: { projectId: string; environmentId: string | null },
+	capability: "read" | "develop",
+) =>
+	variable.environmentId
+		? guardEnvironmentAccess(request, variable.environmentId, capability, "Environment variable not found")
+		: guardProjectAccess(request, variable.projectId, capability, "Environment variable not found");
+
 export const envVarsRoutes = new Elysia()
-	.get("/projects/:id/env-vars", async ({ params: { id }, query, set }: any) => {
+	.get("/projects/:id/env-vars", async ({ params: { id }, query, request, set }: any) => {
 		try {
 			const scope = readScopeParams(query);
+			const guard = scope.environmentId
+				? await guardEnvironmentAccess(request, scope.environmentId, "read")
+				: await guardProjectAccess(request, id, "read");
+			if (guard) {
+				set.status = guard.status;
+				return fail(guard.message);
+			}
 			const environmentId = scope.environmentId
 				? await resolveRequestedEnvironmentId({ projectId: id, environmentId: scope.environmentId })
 				: scope.environment
@@ -42,16 +60,25 @@ export const envVarsRoutes = new Elysia()
 			return handleError(e, set);
 		}
 	})
-	.post("/projects/:id/env-vars", async ({ params: { id }, body, set }: any) => {
+	.post("/projects/:id/env-vars", async ({ params: { id }, body, request, set }: any) => {
 		try {
+			const requestedEnvironmentId =
+				typeof body?.environmentId === "string" && body.environmentId.trim() ? String(body.environmentId).trim() : "";
+			const guard = requestedEnvironmentId
+				? await guardEnvironmentAccess(request, requestedEnvironmentId, "develop")
+				: await guardProjectAccess(request, id, "develop");
+			if (guard) {
+				set.status = guard.status;
+				return fail(guard.message);
+			}
 			if (!body?.key || body.value === undefined) {
 				set.status = 400;
 				return fail("key and value are required");
 			}
-			const environmentId = body.environmentId?.trim()
+			const environmentId = requestedEnvironmentId
 				? await resolveRequestedEnvironmentId({
 						projectId: id,
-						environmentId: String(body.environmentId).trim(),
+						environmentId: requestedEnvironmentId,
 					})
 				: undefined;
 			return created(
@@ -72,8 +99,18 @@ export const envVarsRoutes = new Elysia()
 			return handleError(e, set);
 		}
 	})
-	.patch("/env-vars/:id", async ({ params: { id }, body, set }: any) => {
+	.patch("/env-vars/:id", async ({ params: { id }, body, request, set }: any) => {
 		try {
+			const existing = await getEnvironmentVariableById(id);
+			if (!existing) {
+				set.status = 404;
+				return fail("Environment variable not found");
+			}
+			const guard = await guardVariableAccess(request, existing, "develop");
+			if (guard) {
+				set.status = guard.status;
+				return fail(guard.message);
+			}
 			if (body.value === undefined) {
 				set.status = 400;
 				return fail("value is required");
@@ -88,8 +125,18 @@ export const envVarsRoutes = new Elysia()
 			return handleError(e, set);
 		}
 	})
-	.get("/env-vars/:id/reveal", async ({ params: { id }, set }) => {
+	.get("/env-vars/:id/reveal", async ({ params: { id }, request, set }) => {
 		try {
+			const existing = await getEnvironmentVariableById(id);
+			if (!existing) {
+				set.status = 404;
+				return fail("Environment variable not found");
+			}
+			const guard = await guardVariableAccess(request, existing, "read");
+			if (guard) {
+				set.status = guard.status;
+				return fail(guard.message);
+			}
 			const value = await getEnvironmentVariablePlaintext(id);
 			if (value === null) {
 				set.status = 404;
@@ -100,8 +147,18 @@ export const envVarsRoutes = new Elysia()
 			return handleError(e, set);
 		}
 	})
-	.delete("/env-vars/:id", async ({ params: { id }, set }) => {
+	.delete("/env-vars/:id", async ({ params: { id }, request, set }) => {
 		try {
+			const existing = await getEnvironmentVariableById(id);
+			if (!existing) {
+				set.status = 404;
+				return fail("Environment variable not found");
+			}
+			const guard = await guardVariableAccess(request, existing, "develop");
+			if (guard) {
+				set.status = guard.status;
+				return fail(guard.message);
+			}
 			const deleted = await deleteEnvironmentVariable(id);
 			if (!deleted) {
 				set.status = 404;

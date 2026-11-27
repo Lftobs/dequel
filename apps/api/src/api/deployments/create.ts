@@ -9,6 +9,7 @@ import {
 	getServerById,
 	resolveRequestedEnvironmentId,
 } from "../../db/repo";
+import { guardEnvironmentAccess, guardProjectAccess } from "../../utils/access";
 import { config } from "../../utils/config";
 import { isPrivateGitUrl } from "../../utils/validate";
 import { created, fail } from "../response";
@@ -31,6 +32,15 @@ export const createDeploymentHandler = async ({ request, set }: any) => {
 		set.status = 403;
 		return fail("API key is scoped to a different project");
 	}
+	const environmentIdParam = String(form.get("environmentId") ?? "").trim() || undefined;
+	const environmentParam = String(form.get("environment") ?? "").trim() || undefined;
+	const guard = environmentIdParam
+		? await guardEnvironmentAccess(request, environmentIdParam, "develop")
+		: await guardProjectAccess(request, projectId, "develop");
+	if (guard) {
+		set.status = guard.status;
+		return fail(guard.message);
+	}
 	const project = projectId ? await getProjectById(projectId) : null;
 	const { resolveDefaultServerId } = await import("../../utils/server-default");
 	const serverId = await resolveDefaultServerId(project?.serverId);
@@ -40,8 +50,6 @@ export const createDeploymentHandler = async ({ request, set }: any) => {
 		return fail("Selected deployment server does not exist");
 	}
 	const branch = String(form.get("branch") ?? "").trim() || undefined;
-	const environmentIdParam = String(form.get("environmentId") ?? "").trim() || undefined;
-	const environmentParam = String(form.get("environment") ?? "").trim() || undefined;
 	const commitSha = String(form.get("commitSha") ?? "").trim() || undefined;
 	const clearCache = form.get("clearCache") === "true";
 	const resolvedBranch = branch || (projectId ? (await getProjectById(projectId))?.repoBranch || undefined : undefined);
