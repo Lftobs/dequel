@@ -30,7 +30,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
 	useEffect(() => {
 		if (authLoading) return;
-		if (location.pathname === "/login") {
+		if (location.pathname === "/login" || location.pathname === "/register") {
 			if (me?.authenticated) {
 				navigate({ to: "/" });
 			}
@@ -41,7 +41,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
 		}
 	}, [me, authLoading, location.pathname, navigate]);
 
-	const { data: projects = [] } = useProjects({ enabled: !!me?.authenticated && location.pathname !== "/login" });
+	const isAuthPage = location.pathname === "/login" || location.pathname === "/register";
+
+	const { data: projects = [] } = useProjects({ enabled: !!me?.authenticated && !isAuthPage });
 	const [projectSelectorOpen, setProjectSelectorOpen] = useState(false);
 	const [sidebarOpen, setSidebarOpen] = useState(false);
 
@@ -103,13 +105,11 @@ export function Layout({ children }: { children: React.ReactNode }) {
 		return () => clearTimeout(t);
 	}, [notification]);
 
-	const isLoginPage = location.pathname === "/login";
-
 	const match = location.pathname.match(/\/project\/([^/]+)/);
 	const currentProjectId = match ? match[1] : null;
 	const currentProject = projects.find((p) => p.id === currentProjectId);
 
-	if (isLoginPage) {
+	if (isAuthPage) {
 		return <div className="min-h-screen bg-[#070708]">{children}</div>;
 	}
 
@@ -126,6 +126,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
 				navigate={navigate}
 				sidebarOpen={sidebarOpen}
 				setSidebarOpen={setSidebarOpen}
+				instanceRole={me?.instanceRole}
 			/>
 
 			<div className="flex-1 flex flex-col min-w-0 relative lg:ml-64">

@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import { Activity, ArrowRight, Lock, RefreshCw, Shield, Terminal, User } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import * as api from "../api/client";
@@ -48,7 +49,7 @@ export function Login() {
 						<div className="space-y-1">
 							<h1 className="text-2xl font-bold tracking-tight text-zinc-100">Sign in to Dequel</h1>
 							<p className="text-zinc-500 text-xs leading-normal">
-								Enter your credentials to access your self-hosted deployment engine.
+								Sign in with your host account or the account you registered from an invitation.
 							</p>
 						</div>
 
@@ -68,13 +69,13 @@ export function Login() {
 								<div className="space-y-1.5">
 									<label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-wider">Username</label>
 									<div className="relative">
-										<User className="absolute left-3 top-2.5 h-4 w-4 text-zinc-655" />
+										<User className="absolute left-3 top-2.5 h-4 w-4 text-zinc-600" />
 										<input
 											type="text"
 											value={username}
 											onChange={(e) => setUsername(e.target.value)}
 											className="w-full pl-9 pr-4 py-2 rounded-lg border border-[#222227] bg-[#121214] text-zinc-200 text-xs placeholder-zinc-700 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500/20 transition-all"
-											placeholder="Linux username"
+											placeholder="Username"
 											required
 										/>
 									</div>
@@ -83,13 +84,13 @@ export function Login() {
 								<div className="space-y-1.5">
 									<label className="block text-[10px] font-bold text-zinc-500 uppercase tracking-wider">Password</label>
 									<div className="relative">
-										<Lock className="absolute left-3 top-2.5 h-4 w-4 text-zinc-655" />
+										<Lock className="absolute left-3 top-2.5 h-4 w-4 text-zinc-600" />
 										<input
 											type="password"
 											value={password}
 											onChange={(e) => setPassword(e.target.value)}
 											className="w-full pl-9 pr-4 py-2 rounded-lg border border-[#222227] bg-[#121214] text-zinc-200 text-xs placeholder-zinc-700 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500/20 transition-all"
-											placeholder="Linux password"
+											placeholder="Password"
 											required
 										/>
 									</div>
@@ -119,6 +120,12 @@ export function Login() {
 									)}
 								</button>
 							</form>
+
+							<div className="border-t border-[#1a1a1f] pt-3 text-center">
+								<Link to="/register" className="text-[11px] text-zinc-500 hover:text-orange-400 transition-colors">
+									Have an invitation? Create your account
+								</Link>
+							</div>
 						</div>
 					</div>
 

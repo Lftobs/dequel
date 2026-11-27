@@ -22,11 +22,14 @@ import type {
 } from "../types";
 import { ApiError, apiFetch, BASE } from "./http";
 
+export * from "./access";
 export * from "./auth";
 export * from "./databases";
 export * from "./environments";
 export * from "./http";
 export * from "./platform";
+export * from "./teams";
+export * from "./users";
 
 // Projects
 export const listProjects = () => apiFetch<Project[]>("/projects");

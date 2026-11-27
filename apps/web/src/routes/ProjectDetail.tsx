@@ -1,6 +1,9 @@
+import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { ArrowLeft, FolderKanban } from "lucide-react";
 import { useEffect, useRef } from "react";
+import * as api from "../api/client";
+import { AccessTab } from "../components/project/access/AccessTab";
 import { AlertsTab } from "../components/project/alerts/AlertsTab";
 import { DeploymentsTab } from "../components/project/deployments/DeploymentsTab";
 import { DomainsTab } from "../components/project/domains/DomainsTab";
@@ -32,6 +35,14 @@ export function ProjectDetail({ projectId }: { projectId: string }) {
 	const activeTab = rawTab === "compose" ? "settings" : rawTab;
 	const tabsListRef = useRef<HTMLDivElement>(null);
 
+	const { data: accessData } = useQuery({
+		queryKey: ["project-access", projectId],
+		queryFn: () => api.getProjectAccess(projectId),
+		retry: false,
+	});
+	const showAccessTab = accessData !== undefined;
+	const activeTabValue = activeTab === "access" && !showAccessTab ? "deployments" : activeTab;
+
 	const environments = (project?.environments ?? [])
 		.slice()
 		.sort((a, b) => (a.slug === "production" ? 0 : 1) - (b.slug === "production" ? 0 : 1));
@@ -53,11 +64,11 @@ export function ProjectDetail({ projectId }: { projectId: string }) {
 
 	useEffect(() => {
 		if (!tabsListRef.current) return;
-		const activeTrigger = tabsListRef.current.querySelector(`[data-value="${activeTab}"]`) as HTMLElement | null;
+		const activeTrigger = tabsListRef.current.querySelector(`[data-value="${activeTabValue}"]`) as HTMLElement | null;
 		if (activeTrigger) {
 			activeTrigger.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
 		}
-	}, [activeTab]);
+	}, [activeTabValue]);
 
 	if (isLoading)
 		return (
@@ -135,7 +146,7 @@ export function ProjectDetail({ projectId }: { projectId: string }) {
 				/>
 			</div>
 
-			<Tabs value={activeTab} onValueChange={handleTabChange} className="space-y-4">
+			<Tabs value={activeTabValue} onValueChange={handleTabChange} className="space-y-4">
 				<TabsList ref={tabsListRef} className="mb-6">
 					<TabsTrigger value="deployments">Deployments</TabsTrigger>
 					<TabsTrigger value="env-vars">Env Vars</TabsTrigger>
@@ -145,6 +156,7 @@ export function ProjectDetail({ projectId }: { projectId: string }) {
 					<TabsTrigger value="alerts">Alerts</TabsTrigger>
 					<TabsTrigger value="observability">Observability</TabsTrigger>
 					<TabsTrigger value="logs">Logs</TabsTrigger>
+					{showAccessTab && <TabsTrigger value="access">Access</TabsTrigger>}
 					<TabsTrigger value="settings">Settings</TabsTrigger>
 				</TabsList>
 
@@ -172,6 +184,11 @@ export function ProjectDetail({ projectId }: { projectId: string }) {
 				<TabsContent value="logs">
 					<LogsTab projectId={projectId} />
 				</TabsContent>
+				{showAccessTab && accessData && (
+					<TabsContent value="access">
+						<AccessTab projectId={projectId} access={accessData} environment={selectedEnvironment} />
+					</TabsContent>
+				)}
 				<TabsContent value="settings">
 					<ProjectSettingsTab projectId={projectId} />
 				</TabsContent>

@@ -15,17 +15,31 @@ import {
 	Sliders,
 	Terminal,
 	TrendingUp,
+	UserCog,
+	UsersRound,
 } from "lucide-react";
 import { cn } from "../../lib/utils";
+import type { InstanceRole } from "../../types";
 
 interface SidebarNavProps {
 	currentProjectId: string | null;
 	currentProject: { name: string } | undefined;
 	location: { pathname: string; search: any };
 	navigate: (opts: any) => void;
+	instanceRole?: InstanceRole;
 }
 
-export function SidebarNav({ currentProjectId, currentProject, location, navigate }: SidebarNavProps) {
+export function SidebarNav({ currentProjectId, currentProject, location, navigate, instanceRole }: SidebarNavProps) {
+	const isInstanceAdmin = instanceRole === "owner" || instanceRole === "admin";
+
+	const linkClass = (active: boolean) =>
+		cn(
+			"flex items-center gap-2.5 px-3 py-2 rounded-md text-xs transition-all duration-200",
+			active
+				? "bg-zinc-800/60 text-zinc-100 font-medium shadow-inner"
+				: "text-zinc-400 hover:text-zinc-200 hover:bg-[#141417]",
+		);
+
 	const isTabActive = (tabName: string) => {
 		const activeTab = new URLSearchParams(location.search).get("tab") || "deployments";
 		return activeTab === tabName;
@@ -36,78 +50,50 @@ export function SidebarNav({ currentProjectId, currentProject, location, navigat
 			<div>
 				<h4 className="px-3 text-[10px] font-semibold text-zinc-500 uppercase tracking-wider mb-2">Dashboards</h4>
 				<nav className="space-y-0.5">
-					<Link
-						to="/"
-						className={cn(
-							"flex items-center gap-2.5 px-3 py-2 rounded-md text-xs transition-all duration-200",
-							location.pathname === "/" && !currentProjectId
-								? "bg-zinc-800/60 text-zinc-100 font-medium shadow-inner"
-								: "text-zinc-400 hover:text-zinc-200 hover:bg-[#141417]",
-						)}
-					>
+					<Link to="/" className={linkClass(location.pathname === "/" && !currentProjectId)}>
 						<Box className="h-4 w-4" />
 						Projects
 					</Link>
-					<Link
-						to="/databases"
-						className={cn(
-							"flex items-center gap-2.5 px-3 py-2 rounded-md text-xs transition-all duration-200",
-							location.pathname.startsWith("/databases")
-								? "bg-zinc-800/60 text-zinc-100 font-medium shadow-inner"
-								: "text-zinc-400 hover:text-zinc-200 hover:bg-[#141417]",
-						)}
-					>
-						<Database className="h-4 w-4" />
-						Databases
+					{isInstanceAdmin && (
+						<Link to="/databases" className={linkClass(location.pathname.startsWith("/databases"))}>
+							<Database className="h-4 w-4" />
+							Databases
+						</Link>
+					)}
+					<Link to="/teams" className={linkClass(location.pathname.startsWith("/teams"))}>
+						<UsersRound className="h-4 w-4" />
+						Teams
 					</Link>
-					<Link
-						to="/keys"
-						className={cn(
-							"flex items-center gap-2.5 px-3 py-2 rounded-md text-xs transition-all duration-200",
-							location.pathname.startsWith("/keys")
-								? "bg-zinc-800/60 text-zinc-100 font-medium shadow-inner"
-								: "text-zinc-400 hover:text-zinc-200 hover:bg-[#141417]",
-						)}
-					>
-						<KeyRound className="h-4 w-4" />
-						Keys & Tokens
-					</Link>
-					<Link
-						to="/audit"
-						className={cn(
-							"flex items-center gap-2.5 px-3 py-2 rounded-md text-xs transition-all duration-200",
-							location.pathname.startsWith("/audit")
-								? "bg-zinc-800/60 text-zinc-100 font-medium shadow-inner"
-								: "text-zinc-400 hover:text-zinc-200 hover:bg-[#141417]",
-						)}
-					>
-						<ScrollText className="h-4 w-4" />
-						Audit Logs
-					</Link>
-					<Link
-						to="/shared-env"
-						className={cn(
-							"flex items-center gap-2.5 px-3 py-2 rounded-md text-xs transition-all duration-200",
-							location.pathname.startsWith("/shared-env")
-								? "bg-zinc-800/60 text-zinc-100 font-medium shadow-inner"
-								: "text-zinc-400 hover:text-zinc-200 hover:bg-[#141417]",
-						)}
-					>
-						<Share2 className="h-4 w-4" />
-						Shared Env
-					</Link>
-					<Link
-						to="/settings"
-						className={cn(
-							"flex items-center gap-2.5 px-3 py-2 rounded-md text-xs transition-all duration-200",
-							location.pathname.startsWith("/settings")
-								? "bg-zinc-800/60 text-zinc-100 font-medium shadow-inner"
-								: "text-zinc-400 hover:text-zinc-200 hover:bg-[#141417]",
-						)}
-					>
-						<Settings className="h-4 w-4" />
-						Settings
-					</Link>
+					{isInstanceAdmin && (
+						<Link to="/users" className={linkClass(location.pathname.startsWith("/users"))}>
+							<UserCog className="h-4 w-4" />
+							Users
+						</Link>
+					)}
+					{isInstanceAdmin && (
+						<Link to="/keys" className={linkClass(location.pathname.startsWith("/keys"))}>
+							<KeyRound className="h-4 w-4" />
+							Keys &amp; Tokens
+						</Link>
+					)}
+					{isInstanceAdmin && (
+						<Link to="/audit" className={linkClass(location.pathname.startsWith("/audit"))}>
+							<ScrollText className="h-4 w-4" />
+							Audit Logs
+						</Link>
+					)}
+					{isInstanceAdmin && (
+						<Link to="/shared-env" className={linkClass(location.pathname.startsWith("/shared-env"))}>
+							<Share2 className="h-4 w-4" />
+							Shared Env
+						</Link>
+					)}
+					{isInstanceAdmin && (
+						<Link to="/settings" className={linkClass(location.pathname.startsWith("/settings"))}>
+							<Settings className="h-4 w-4" />
+							Settings
+						</Link>
+					)}
 				</nav>
 			</div>
 

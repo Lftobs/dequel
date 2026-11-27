@@ -1,5 +1,6 @@
 import { X } from "lucide-react";
 import { cn } from "../../lib/utils";
+import type { InstanceRole } from "../../types";
 import { DequelLogo } from "../DequelLogo";
 import { NodeStatusCard } from "./NodeStatusCard";
 import { ProjectSelector } from "./ProjectSelector";
@@ -22,6 +23,7 @@ interface SidebarProps {
 	navigate: (opts: any) => void;
 	sidebarOpen: boolean;
 	setSidebarOpen: (open: boolean) => void;
+	instanceRole?: InstanceRole;
 }
 
 export function Sidebar({
@@ -35,6 +37,7 @@ export function Sidebar({
 	navigate,
 	sidebarOpen,
 	setSidebarOpen,
+	instanceRole,
 }: SidebarProps) {
 	return (
 		<>
@@ -86,6 +89,7 @@ export function Sidebar({
 						currentProject={currentProject}
 						location={location}
 						navigate={navigate}
+						instanceRole={instanceRole}
 					/>
 				</div>
 

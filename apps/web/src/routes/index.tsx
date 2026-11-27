@@ -10,9 +10,13 @@ import { DeploymentDetailPage } from "./DeploymentDetailPage";
 import { Keys } from "./Keys";
 import { Login } from "./Login";
 import { ProjectDetail } from "./ProjectDetail";
+import { Register } from "./Register";
 import { Settings } from "./Settings";
 import { SharedEnv } from "./SharedEnv";
+import { TeamDetail } from "./TeamDetail";
+import { Teams } from "./Teams";
 import { TemplatesPage } from "./TemplatesPage";
+import { Users } from "./Users";
 
 const rootRoute = createRootRoute({
 	component: () => (
@@ -32,6 +36,38 @@ const loginRoute = createRoute({
 	getParentRoute: () => rootRoute,
 	path: "/login",
 	component: Login,
+});
+
+const registerRoute = createRoute({
+	getParentRoute: () => rootRoute,
+	path: "/register",
+	component: Register,
+	validateSearch: (search: Record<string, unknown>): { token?: string } => ({
+		token: typeof search.token === "string" ? search.token : undefined,
+	}),
+});
+
+const teamsRoute = createRoute({
+	getParentRoute: () => rootRoute,
+	path: "/teams",
+	component: Teams,
+});
+
+const TeamDetailPage = () => {
+	const { teamId } = teamDetailRoute.useParams();
+	return <TeamDetail teamId={teamId} />;
+};
+
+const teamDetailRoute = createRoute({
+	getParentRoute: () => rootRoute,
+	path: "/teams/$teamId",
+	component: TeamDetailPage,
+});
+
+const usersRoute = createRoute({
+	getParentRoute: () => rootRoute,
+	path: "/users",
+	component: Users,
 });
 
 const settingsRoute = createRoute({
@@ -123,6 +159,10 @@ const projectDeploymentDetailRoute = createRoute({
 const routeTree = rootRoute.addChildren([
 	indexRoute,
 	loginRoute,
+	registerRoute,
+	teamsRoute,
+	teamDetailRoute,
+	usersRoute,
 	settingsRoute,
 	databasesRoute,
 	createDatabaseRoute,

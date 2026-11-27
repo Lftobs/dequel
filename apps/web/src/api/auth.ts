@@ -1,3 +1,5 @@
+import type { InstanceRole, MeTeam, RegisterResponse } from "../types";
+
 const BASE = "/api";
 
 export class AuthError extends Error {
@@ -11,12 +13,22 @@ export class AuthError extends Error {
 export interface MeResponse {
 	authenticated: boolean;
 	username?: string;
+	userId?: string;
+	instanceRole?: InstanceRole;
+	teams?: MeTeam[];
 	expiresIn?: number;
 }
 
 export interface LoginResponse {
 	username: string;
 	expiresIn?: number;
+}
+
+export interface RegisterInput {
+	invitationToken: string;
+	username: string;
+	password: string;
+	displayName?: string;
 }
 
 let refreshPromise: Promise<boolean> | null = null;
@@ -130,6 +142,29 @@ export const logout = async (): Promise<void> => {
 		method: "POST",
 		headers: { "Content-Type": "application/json" },
 	});
+};
+
+export const register = async (input: RegisterInput): Promise<RegisterResponse> => {
+	const res = await fetch(`${BASE}/auth/register`, {
+		method: "POST",
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify({
+			invitationToken: input.invitationToken,
+			username: input.username,
+			password: input.password,
+			displayName: input.displayName?.trim() || undefined,
+		}),
+	});
+	if (!res.ok) {
+		const body = await res.json().catch(() => ({ message: res.statusText }));
+		throw new AuthError(body.message ?? body.error ?? "Registration failed", res.status);
+	}
+	const json = await res.json();
+	const data = (json && typeof json === "object" && "data" in json ? json.data : json) as RegisterResponse;
+	const expiresIn = data?.expiresIn ?? 900;
+	scheduleTokenRefresh(expiresIn);
+	authChannel?.postMessage({ type: "session_refreshed", expiresIn });
+	return data;
 };
 
 export const refreshSession = async (): Promise<{ username: string }> => {

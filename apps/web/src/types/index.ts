@@ -1,6 +1,7 @@
 import type { Environment } from "./environments";
 
 export * from "./environments";
+export * from "./identity";
 
 export type DeploymentStatus = "pending" | "building" | "deploying" | "running" | "failed" | "inactive";
 export type SourceType = "git" | "upload" | "image" | "compose";
@@ -47,6 +48,7 @@ export interface HealthCheckConfig {
 export interface Project {
 	id: string;
 	serverId: string | null;
+	teamId: string | null;
 	name: string;
 	description: string | null;
 	repoUrl: string | null;
@@ -93,6 +95,7 @@ export interface Project {
 export interface CreateProjectInput {
 	name: string;
 	serverId?: string | null;
+	teamId?: string | null;
 	description?: string;
 	baseDomain?: string;
 	repoUrl?: string;
