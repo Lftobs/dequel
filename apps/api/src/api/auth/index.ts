@@ -1,74 +1,15 @@
 import { Elysia } from "elysia";
-import {
-	blacklistRefreshToken,
-	generateRefreshToken,
-	signAccessToken,
-	storeRefreshToken,
-	validateRefreshToken,
-	verifyAccessToken,
-} from "../../utils/auth";
+import { listTeamsForUser } from "../../db/repo";
+import { blacklistRefreshToken, validateRefreshToken, verifyAccessToken } from "../../utils/auth";
 import { fail, ok } from "../response";
-
-const PAM_AUTH_URL = "http://pam-auth:4567";
-
-const callPam = async (
-	username: string,
-	password: string,
-): Promise<{ ok: boolean; username?: string; error?: string }> => {
-	try {
-		const res = await fetch(`${PAM_AUTH_URL}/auth`, {
-			method: "POST",
-			headers: { "Content-Type": "application/json" },
-			body: JSON.stringify({ username, password }),
-			signal: AbortSignal.timeout(5000),
-		});
-		const data = await res.json();
-		return data;
-	} catch (_err) {
-		return { ok: false, error: "Auth service unavailable" };
-	}
-};
-
-const SESSION_COOKIE_OPTS = {
-	path: "/",
-	httpOnly: true,
-	sameSite: "lax" as const,
-	maxAge: 900,
-};
-
-const REFRESH_COOKIE_OPTS = {
-	path: "/",
-	httpOnly: true,
-	sameSite: "strict" as const,
-	maxAge: 7 * 24 * 60 * 60,
-};
+import { loginRoutes } from "./login";
+import { registerRoutes } from "./register";
+import { issueSession, resolveSessionUser, resolveUserByUsername, secureContext } from "./session";
 
 export const authRoutes = new Elysia()
-	.derive(({ request }) => {
-		const proto = request.headers.get("x-forwarded-proto");
-		const isSecure = proto === "https" || request.url.startsWith("https://");
-		return { isSecure };
-	})
-	.post("/auth/login", async ({ body, cookie: { dequel_session, dequel_refresh }, set, isSecure }) => {
-		const { username, password } = body as { username?: string; password?: string };
-		if (!username || !password) {
-			set.status = 400;
-			return fail("Username and password required");
-		}
-		const result = await callPam(username, password);
-		if (!result.ok) {
-			set.status = 401;
-			return fail(result.error || "Authentication failed");
-		}
-		const accessToken = await signAccessToken(username);
-		const refreshToken = generateRefreshToken();
-		await storeRefreshToken(username, refreshToken);
-		dequel_session.value = accessToken;
-		dequel_session.set({ ...SESSION_COOKIE_OPTS, secure: isSecure });
-		dequel_refresh.value = refreshToken;
-		dequel_refresh.set({ ...REFRESH_COOKIE_OPTS, secure: isSecure });
-		return ok({ username, expiresIn: 900 }, "Logged in");
-	})
+	.use(secureContext)
+	.use(loginRoutes)
+	.use(registerRoutes)
 	.post("/auth/logout", async ({ cookie: { dequel_session, dequel_refresh } }) => {
 		const rt = dequel_refresh.value;
 		if (rt) {
@@ -91,46 +32,60 @@ export const authRoutes = new Elysia()
 			set.status = 401;
 			return fail("Invalid or expired refresh token");
 		}
+		const user = await resolveUserByUsername(username);
+		if (!user) {
+			set.status = 401;
+			return fail("Invalid or expired refresh token");
+		}
 		await blacklistRefreshToken(rt);
-		const accessToken = await signAccessToken(username);
-		const newRefreshToken = generateRefreshToken();
-		await storeRefreshToken(username, newRefreshToken);
-		dequel_session.value = accessToken;
-		dequel_session.set({ ...SESSION_COOKIE_OPTS, secure: isSecure });
-		dequel_refresh.value = newRefreshToken;
-		dequel_refresh.set({ ...REFRESH_COOKIE_OPTS, secure: isSecure });
-		return ok({ username, expiresIn: 900 }, "Token refreshed");
+		await issueSession(user, { dequel_session, dequel_refresh }, isSecure);
+		return ok(
+			{ username: user.username, userId: user.id, instanceRole: user.instanceRole, expiresIn: 900 },
+			"Token refreshed",
+		);
 	})
 	.get("/auth/me", async ({ cookie: { dequel_session, dequel_refresh }, isSecure }) => {
 		const token = dequel_session.value;
 		if (token) {
 			const payload = await verifyAccessToken(token);
 			if (payload) {
-				const current = Math.floor(Date.now() / 1000);
-				return ok({
-					authenticated: true,
-					username: payload.sub,
-					expiresIn: Math.max(0, payload.exp - current),
-				});
+				const user = await resolveSessionUser(payload);
+				if (user && !user.disabledAt) {
+					const teams = await listTeamsForUser(user.id);
+					const current = Math.floor(Date.now() / 1000);
+					return ok({
+						authenticated: true,
+						username: user.username,
+						userId: user.id,
+						instanceRole: user.instanceRole,
+						teams,
+						expiresIn: Math.max(0, payload.exp - current),
+					});
+				}
+				if (user?.disabledAt) {
+					dequel_session.remove();
+					dequel_refresh.remove();
+				}
 			}
 		}
 		const rt = dequel_refresh.value;
 		if (rt) {
 			const username = await validateRefreshToken(rt);
 			if (username) {
-				await blacklistRefreshToken(rt);
-				const accessToken = await signAccessToken(username);
-				const newRefreshToken = generateRefreshToken();
-				await storeRefreshToken(username, newRefreshToken);
-				dequel_session.value = accessToken;
-				dequel_session.set({ ...SESSION_COOKIE_OPTS, secure: isSecure });
-				dequel_refresh.value = newRefreshToken;
-				dequel_refresh.set({ ...REFRESH_COOKIE_OPTS, secure: isSecure });
-				return ok({
-					authenticated: true,
-					username,
-					expiresIn: 900,
-				});
+				const user = await resolveUserByUsername(username);
+				if (user && !user.disabledAt) {
+					await blacklistRefreshToken(rt);
+					await issueSession(user, { dequel_session, dequel_refresh }, isSecure);
+					const teams = await listTeamsForUser(user.id);
+					return ok({
+						authenticated: true,
+						username: user.username,
+						userId: user.id,
+						instanceRole: user.instanceRole,
+						teams,
+						expiresIn: 900,
+					});
+				}
 			}
 		}
 		return ok({ authenticated: false });

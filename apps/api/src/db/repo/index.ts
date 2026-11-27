@@ -212,4 +212,32 @@ export {
 	listSshKeys,
 	resolveServerSshKey,
 } from "./ssh-keys";
+export {
+	acceptInvitation,
+	addTeamMember,
+	createInvitation,
+	createTeam,
+	deleteTeam,
+	getInvitationByToken,
+	getTeamById,
+	LastTeamOwnerError,
+	listTeamMembers,
+	listTeams,
+	listTeamsForUser,
+	removeTeamMember,
+	revokeInvitation,
+	TeamValidationError,
+	updateTeam,
+	updateTeamMemberRole,
+} from "./teams";
+export {
+	assertValidPassword,
+	assertValidUsername,
+	createLocalUser,
+	findOrCreatePamUser,
+	getUserById,
+	getUserByUsername,
+	UserValidationError,
+	verifyLocalUser,
+} from "./users";
 export { createVolume, deleteVolume, getVolumeById, listVolumes } from "./volumes";

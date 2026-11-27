@@ -1,4 +1,4 @@
-import { Elysia } from "elysia";
+import type { Elysia } from "elysia";
 import { fail } from "./response";
 
 export interface RateLimitRule {
@@ -8,6 +8,7 @@ export interface RateLimitRule {
 
 export const RATE_LIMIT_RULES: Record<string, RateLimitRule> = {
 	"/api/auth/login": { windowMs: 60_000, max: 5 },
+	"/api/auth/register": { windowMs: 60_000, max: 5 },
 	"/api/auth/refresh": { windowMs: 60_000, max: 30 },
 	default: { windowMs: 60_000, max: 300 },
 };

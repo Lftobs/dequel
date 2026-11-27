@@ -30,12 +30,17 @@ const TABLE_NAMES = [
 	"project_shared_env_links",
 	"projects",
 	"refresh_tokens",
+	"resource_access",
 	"routes",
 	"scaling_policies",
 	"servers",
 	"shared_env_vars",
 	"smtp_settings",
 	"ssh_keys",
+	"team_invitations",
+	"team_members",
+	"teams",
+	"users",
 	"volumes",
 ];
 

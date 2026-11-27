@@ -3,6 +3,7 @@ import { fail } from "./response";
 
 const BYPASS_PATHS = new Set([
 	"/api/auth/login",
+	"/api/auth/register",
 	"/api/auth/logout",
 	"/api/auth/refresh",
 	"/api/auth/me",

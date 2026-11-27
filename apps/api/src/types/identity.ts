@@ -1,0 +1,65 @@
+export interface User {
+	id: string;
+	username: string;
+	displayName: string | null;
+	email: string | null;
+	authProvider: string;
+	instanceRole: string;
+	disabledAt: string | null;
+	createdAt: string;
+	updatedAt: string;
+}
+
+export interface CreateLocalUserInput {
+	username: string;
+	password: string;
+	displayName?: string | null;
+	email?: string | null;
+}
+
+export interface Team {
+	id: string;
+	name: string;
+	slug: string;
+	createdAt: string;
+	updatedAt: string;
+}
+
+export interface CreateTeamInput {
+	name: string;
+	slug?: string;
+}
+
+export interface TeamMember {
+	teamId: string;
+	userId: string;
+	role: string;
+	username: string;
+	displayName: string | null;
+	email: string | null;
+	joinedAt: string;
+}
+
+export interface TeamInvitation {
+	id: string;
+	teamId: string;
+	email: string;
+	role: string;
+	invitedBy: string;
+	expiresAt: string;
+	acceptedAt: string | null;
+	createdAt: string;
+}
+
+export interface UserTeam {
+	id: string;
+	name: string;
+	slug: string;
+	role: string;
+}
+
+export type InvitationLookup =
+	| { status: "valid"; invitation: TeamInvitation }
+	| { status: "not_found" }
+	| { status: "expired" }
+	| { status: "used" };

@@ -38,17 +38,19 @@ const hmacSign = async (data: string): Promise<string> => {
 
 export interface JwtPayload {
 	sub: string;
+	uid?: string;
 	iat: number;
 	exp: number;
 }
 
-export const signAccessToken = async (username: string): Promise<string> => {
+export const signAccessToken = async (username: string, uid?: string): Promise<string> => {
 	const header = b64url(encoder.encode(JSON.stringify({ alg: "HS256", typ: "JWT" })));
 	const current = Math.floor(Date.now() / 1000);
 	const payload = b64url(
 		encoder.encode(
 			JSON.stringify({
 				sub: username,
+				...(uid ? { uid } : {}),
 				iat: current,
 				exp: current + 900,
 			}),
