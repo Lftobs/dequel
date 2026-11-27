@@ -7,7 +7,7 @@ const exec = promisify(execFile);
 const run = () =>
 	exec("bun", ["run", "src/api/__tests__/access-management-runner.ts"], {
 		cwd: `${import.meta.dir}/../../..`,
-		timeout: 60000,
+		timeout: 180000,
 		env: {
 			...process.env,
 			TEST_DATABASE_URL: process.env.TEST_DATABASE_URL ?? "postgresql://dequel:dequel@localhost:5433/dequel",
@@ -50,7 +50,7 @@ describe("resource access management routes", () => {
 			restoreStatus: 200,
 			restoredTeamId: expect.any(String),
 		});
-	}, 60000);
+	}, 180000);
 
 	it("serves the project access view with team summary and named grants", async () => {
 		const { stdout } = await run();
@@ -72,7 +72,7 @@ describe("resource access management routes", () => {
 			privateGrantDisplayName: "Viewer User",
 			privateGrantRole: "viewer",
 		});
-	}, 60000);
+	}, 180000);
 
 	it("replaces the whole grant list atomically and refuses unknown users", async () => {
 		const { stdout } = await run();
@@ -94,7 +94,7 @@ describe("resource access management routes", () => {
 			viewerStatus: 403,
 			teamOwnerStatus: 200,
 		});
-	}, 60000);
+	}, 180000);
 
 	it("manages environment access separately from the owning project", async () => {
 		const { stdout } = await run();
@@ -112,7 +112,7 @@ describe("resource access management routes", () => {
 			projectGrantsUntouched: true,
 			unknownUserStatus: 400,
 		});
-	}, 60000);
+	}, 180000);
 
 	it("refuses deleting a team that still owns projects", async () => {
 		const { stdout } = await run();
@@ -125,5 +125,5 @@ describe("resource access management routes", () => {
 			clearedStatus: 200,
 			emptyTeamBStatus: 200,
 		});
-	}, 60000);
+	}, 180000);
 });

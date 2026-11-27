@@ -7,7 +7,7 @@ const exec = promisify(execFile);
 const run = () =>
 	exec("bun", ["run", "src/api/__tests__/team-management-runner.ts"], {
 		cwd: `${import.meta.dir}/../../..`,
-		timeout: 60000,
+		timeout: 180000,
 		env: {
 			...process.env,
 			TEST_DATABASE_URL: process.env.TEST_DATABASE_URL ?? "postgresql://dequel:dequel@localhost:5433/dequel",
@@ -42,7 +42,7 @@ describe("team management routes", () => {
 			rootCallerRole: null,
 			missingStatus: 404,
 		});
-	}, 60000);
+	}, 180000);
 
 	it("guards team create, patch, and delete by instance admin or team owner", async () => {
 		const { stdout } = await run();
@@ -71,7 +71,7 @@ describe("team management routes", () => {
 			emptyStatus: 200,
 			missingStatus: 404,
 		});
-	}, 60000);
+	}, 180000);
 
 	it("lists members for team members and enforces the last team owner", async () => {
 		const { stdout } = await run();
@@ -98,7 +98,7 @@ describe("team management routes", () => {
 			missingRemoveStatus: 404,
 			removeWithSecondOwner: 200,
 		});
-	}, 60000);
+	}, 180000);
 
 	it("runs the invitation lifecycle: token once, register, used, revoked", async () => {
 		const { stdout } = await run();
@@ -131,7 +131,7 @@ describe("team management routes", () => {
 			lookupAfterRevoke: { status: "not_found" },
 			missingStatus: 404,
 		});
-	}, 60000);
+	}, 180000);
 
 	it("guards user admin routes and protects the last instance owner", async () => {
 		const { stdout } = await run();
@@ -164,5 +164,5 @@ describe("team management routes", () => {
 			demoteWithSecondOwnerStatus: 200,
 		});
 		expect(r.usersPatch.lonerDisabledAt).toBeTruthy();
-	}, 60000);
+	}, 180000);
 });

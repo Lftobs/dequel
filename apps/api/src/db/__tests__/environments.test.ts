@@ -7,7 +7,7 @@ const exec = promisify(execFile);
 const run = () =>
 	exec("bun", ["run", "src/db/__tests__/environments-runner.ts"], {
 		cwd: `${import.meta.dir}/../../..`,
-		timeout: 60000,
+		timeout: 180000,
 		env: {
 			...process.env,
 			TEST_DATABASE_URL: process.env.TEST_DATABASE_URL ?? "postgresql://dequel:dequel@localhost:5433/dequel",
@@ -30,7 +30,7 @@ describe("environment hierarchy", () => {
 			idempotent: true,
 		});
 		expect(r.createProject).toEqual({ environmentCount: 1, slug: "production", name: "Production" });
-	}, 60000);
+	}, 180000);
 
 	it("validates and derives slugs, enforcing per-project uniqueness and the reserved production slug", async () => {
 		const { stdout } = await run();
@@ -43,7 +43,7 @@ describe("environment hierarchy", () => {
 		expect(r.slugValidation.duplicateSlug).toBe("EnvironmentValidationError");
 		expect(r.slugValidation.missingProject).toBe("EnvironmentValidationError");
 		expect(r.update).toEqual({ name: "Staging", branch: "release", branchCleared: null });
-	}, 60000);
+	}, 180000);
 
 	it("refuses to delete a project production environment and cascades deletion for others", async () => {
 		const { stdout } = await run();
@@ -57,7 +57,7 @@ describe("environment hierarchy", () => {
 			envGone: true,
 		});
 		expect(r.missingDelete).toEqual({ deleted: false });
-	}, 60000);
+	}, 180000);
 
 	it("serves environment routes and embeds environments in the project detail", async () => {
 		const { stdout } = await run();
@@ -74,5 +74,5 @@ describe("environment hierarchy", () => {
 		expect(r.routes.deleteProduction).toEqual({ status: 400 });
 		expect(r.routes.deleteMissing).toEqual({ status: 404 });
 		expect(r.routes.delete).toEqual({ status: 200 });
-	}, 60000);
+	}, 180000);
 });

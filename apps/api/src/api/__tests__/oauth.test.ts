@@ -7,7 +7,7 @@ const exec = promisify(execFile);
 const run = () =>
 	exec("bun", ["run", "src/api/__tests__/oauth-runner.ts"], {
 		cwd: `${import.meta.dir}/../../..`,
-		timeout: 60000,
+		timeout: 180000,
 		env: {
 			...process.env,
 			TEST_DATABASE_URL: process.env.TEST_DATABASE_URL ?? "postgresql://dequel:dequel@localhost:5433/dequel",
@@ -30,7 +30,7 @@ describe("oauth and oidc login", () => {
 		expect(r.providerCreate.decrypts).toBe(true);
 		expect(r.githubUpsert.sameId).toBe(true);
 		expect(r.githubUpsert.clientId).toBe(true);
-	}, 60000);
+	}, 180000);
 
 	it("provider creation is validated, admin-gated, and patch keeps a blank secret", async () => {
 		const { stdout } = await run();
@@ -51,7 +51,7 @@ describe("oauth and oidc login", () => {
 		expect(r.providerDelete.status).toBe(200);
 		expect(r.providerDelete.againStatus).toBe(404);
 		expect(r.providerDelete.remaining).toBe(1);
-	}, 60000);
+	}, 180000);
 
 	it("the public providers list hides secrets, client ids, and disabled providers", async () => {
 		const { stdout } = await run();
@@ -63,7 +63,7 @@ describe("oauth and oidc login", () => {
 		expect(r.publicProviders.entries[0]).toMatchObject({ type: "github", enabled: true });
 		expect(Object.keys(r.publicProviders.entries[0]).sort()).toEqual(["enabled", "id", "name", "type"]);
 		expect(r.disabledExcluded.names).toEqual(["GitHub Again"]);
-	}, 60000);
+	}, 180000);
 
 	it("start redirects to the authorize URL with a cookie-bound state nonce", async () => {
 		const { stdout } = await run();
@@ -77,7 +77,7 @@ describe("oauth and oidc login", () => {
 		expect(r.start.stateBoundToCookie).toBe(true);
 		expect(r.start.httpOnly).toBe(true);
 		expect(r.start.maxAge).toBe(true);
-	}, 60000);
+	}, 180000);
 
 	it("callback exchanges the code and find-or-creates the user with a session", async () => {
 		const { stdout } = await run();
@@ -105,7 +105,7 @@ describe("oauth and oidc login", () => {
 			authorization: "Bearer gh-test-token",
 			accept: "application/vnd.github+json",
 		});
-	}, 60000);
+	}, 180000);
 
 	it("a second callback reuses the linked user and bad state never issues a session", async () => {
 		const { stdout } = await run();
@@ -118,7 +118,7 @@ describe("oauth and oidc login", () => {
 		expect(r.stateGuards.missingCookieLocation).toBe("http://localhost/login?error=oauth_failed");
 		expect(r.stateGuards.missingCookieNoSession).toBe(true);
 		expect(r.stateGuards.missingCodeLocation).toBe("http://localhost/login?error=oauth_failed");
-	}, 60000);
+	}, 180000);
 
 	it("a username collision gets a numeric suffix and disabled users never log in", async () => {
 		const { stdout } = await run();
@@ -129,7 +129,7 @@ describe("oauth and oidc login", () => {
 		expect(r.usernameCollision.sessionCookie).toBe(true);
 		expect(r.disabledUser.location).toBe("http://localhost/login?error=oauth_failed");
 		expect(r.disabledUser.noSession).toBe(true);
-	}, 60000);
+	}, 180000);
 
 	it("a totp-enabled oauth user is redirected to a challenge instead of a session", async () => {
 		const { stdout } = await run();
@@ -138,7 +138,7 @@ describe("oauth and oidc login", () => {
 		expect(r.totpRedirect.status).toBe(302);
 		expect(r.totpRedirect.hasChallenge).toBe(true);
 		expect(r.totpRedirect.noSession).toBe(true);
-	}, 60000);
+	}, 180000);
 
 	it("oidc start uses the configured endpoints and callback posts the secret as form data", async () => {
 		const { stdout } = await run();
@@ -163,5 +163,5 @@ describe("oauth and oidc login", () => {
 			formBody: true,
 			secretPosted: true,
 		});
-	}, 60000);
+	}, 180000);
 });

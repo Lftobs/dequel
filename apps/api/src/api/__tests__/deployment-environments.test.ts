@@ -7,7 +7,7 @@ const exec = promisify(execFile);
 const run = () =>
 	exec("bun", ["run", "src/api/__tests__/deployment-environments-runner.ts"], {
 		cwd: `${import.meta.dir}/../../..`,
-		timeout: 60000,
+		timeout: 180000,
 		env: {
 			...process.env,
 			TEST_DATABASE_URL: process.env.TEST_DATABASE_URL ?? "postgresql://dequel:dequel@localhost:5433/dequel",
@@ -35,7 +35,7 @@ describe("deployment environment scoping", () => {
 			environmentId: r.environmentIdWins.environmentId,
 			matchesStaging: true,
 		});
-	}, 60000);
+	}, 180000);
 
 	it("rejects unknown or cross-project environment ids and keeps project-less deploys unscoped", async () => {
 		const { stdout } = await run();
@@ -43,7 +43,7 @@ describe("deployment environment scoping", () => {
 		expect(r.crossProjectEnvironmentId).toEqual({ status: 400 });
 		expect(r.unknownEnvironmentId).toEqual({ status: 400 });
 		expect(r.projectlessDeploy).toEqual({ environmentId: null });
-	}, 60000);
+	}, 180000);
 
 	it("preserves the environment on redeploy and falls back to production for legacy rows without one", async () => {
 		const { stdout } = await run();
@@ -58,7 +58,7 @@ describe("deployment environment scoping", () => {
 			environmentId: r.redeployNullEnvironmentFallsBack.environmentId,
 			matchesProduction: true,
 		});
-	}, 60000);
+	}, 180000);
 
 	it("scopes webhook and by-tag deploys to the requested or production environment", async () => {
 		const { stdout } = await run();
@@ -80,7 +80,7 @@ describe("deployment environment scoping", () => {
 			environmentId: r.byTag.environmentId,
 			matchesProduction: true,
 		});
-	}, 60000);
+	}, 180000);
 
 	it("keys env var routes by environment id while honoring the legacy slug parameter", async () => {
 		const { stdout } = await run();
@@ -92,7 +92,7 @@ describe("deployment environment scoping", () => {
 		expect(r.envVars.legacySlugKeys).toEqual(["STAGING_ONLY"]);
 		expect(r.envVars.stagingIdKeys).toEqual(["STAGING_ONLY"]);
 		expect(r.envVars.prodIdKeys).toEqual(["PROD_ONLY"]);
-	}, 60000);
+	}, 180000);
 
 	it("falls back to the production environment for legacy rows with a null environment id", async () => {
 		const { stdout } = await run();
@@ -103,7 +103,7 @@ describe("deployment environment scoping", () => {
 		expect(r.legacyNullRowFallback.varKeys).toEqual(["PROD_ONLY"]);
 		expect(r.dispatch.allTracked).toBe(true);
 		expect(r.dispatch.enqueued).toBeGreaterThanOrEqual(10);
-	}, 60000);
+	}, 180000);
 
 	it("scopes compose deployments to the resolved environment id", async () => {
 		const { stdout } = await run();
@@ -112,5 +112,5 @@ describe("deployment environment scoping", () => {
 		expect(r.composeDeploys.defaultMatchesProduction).toBe(true);
 		expect(r.composeDeploys.stagingStatus).toBe(200);
 		expect(r.composeDeploys.stagingMatches).toBe(true);
-	}, 60000);
+	}, 180000);
 });

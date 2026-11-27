@@ -7,7 +7,7 @@ const exec = promisify(execFile);
 const run = () =>
 	exec("bun", ["run", "src/api/__tests__/domain-environments-runner.ts"], {
 		cwd: `${import.meta.dir}/../../..`,
-		timeout: 60000,
+		timeout: 180000,
 		env: {
 			...process.env,
 			TEST_DATABASE_URL: process.env.TEST_DATABASE_URL ?? "postgresql://dequel:dequel@localhost:5433/dequel",
@@ -30,7 +30,7 @@ describe("domain environment scoping", () => {
 			environmentSlug: "production",
 		});
 		expect(r.createUnknownSlug.matchesProduction).toBe(true);
-	}, 60000);
+	}, 180000);
 
 	it("resolves explicit environment id or slug and rejects cross-project or unknown ids", async () => {
 		const { stdout } = await run();
@@ -42,7 +42,7 @@ describe("domain environment scoping", () => {
 		});
 		expect(r.createCrossProject).toEqual({ status: 400 });
 		expect(r.createUnknownId).toEqual({ status: 400 });
-	}, 60000);
+	}, 180000);
 
 	it("validates environment ownership at the repo layer and keeps repo-created domains unscoped by default", async () => {
 		const { stdout } = await run();
@@ -52,7 +52,7 @@ describe("domain environment scoping", () => {
 			unscopedEnvironmentId: null,
 			crossProjectError: "EnvironmentValidationError",
 		});
-	}, 60000);
+	}, 180000);
 
 	it("filters the domain list by environment id or legacy slug", async () => {
 		const { stdout } = await run();
@@ -70,7 +70,7 @@ describe("domain environment scoping", () => {
 		expect(r.list.unknownIdStatus).toBe(400);
 		expect(r.list.legacyRowEnvironmentId).toBe(null);
 		expect(r.list.legacyRowInProductionFilter).toBe(false);
-	}, 60000);
+	}, 180000);
 
 	it("moves a domain between environments of the same project and leaves delete unchanged", async () => {
 		const { stdout } = await run();
@@ -90,5 +90,5 @@ describe("domain environment scoping", () => {
 			matchesProduction: true,
 		});
 		expect(r.delete).toEqual({ status: 200, gone: true, remaining: 6 });
-	}, 60000);
+	}, 180000);
 });

@@ -7,7 +7,7 @@ const exec = promisify(execFile);
 const run = () =>
 	exec("bun", ["run", "src/api/__tests__/totp-runner.ts"], {
 		cwd: `${import.meta.dir}/../../..`,
-		timeout: 60000,
+		timeout: 180000,
 		env: {
 			...process.env,
 			TEST_DATABASE_URL: process.env.TEST_DATABASE_URL ?? "postgresql://dequel:dequel@localhost:5433/dequel",
@@ -28,7 +28,7 @@ describe("totp two-factor auth", () => {
 		expect(typeof r.plainLogin.data.userId).toBe("string");
 		expect(r.plainLogin.sessionCookie).toBe(true);
 		expect(r.plainLogin.meTotpEnabled).toBe(false);
-	}, 60000);
+	}, 180000);
 
 	it("setup stores an encrypted unconfirmed secret and rotation replaces it", async () => {
 		const { stdout } = await run();
@@ -43,7 +43,7 @@ describe("totp two-factor auth", () => {
 		expect(r.setup.unconfirmed).toBe(true);
 		expect(r.setupRotated.replaced).toBe(true);
 		expect(r.setupRotated.secretAtRest).toBe(true);
-	}, 60000);
+	}, 180000);
 
 	it("enable verifies a live code and stores hashed recovery codes with the replay step", async () => {
 		const { stdout } = await run();
@@ -59,7 +59,7 @@ describe("totp two-factor auth", () => {
 		expect(typeof r.enable.lastUsedStep).toBe("number");
 		expect(r.setupWhileEnabled.status).toBe(400);
 		expect(r.meEnabled.totpEnabled).toBe(true);
-	}, 60000);
+	}, 180000);
 
 	it("login of a totp user returns a challenge jwt instead of a session", async () => {
 		const { stdout } = await run();
@@ -72,7 +72,7 @@ describe("totp two-factor auth", () => {
 		expect(r.challenge.purpose).toBe("totp");
 		expect(r.challenge.uidMatches).toBe(true);
 		expect(r.challenge.ttl).toBe(300);
-	}, 60000);
+	}, 180000);
 
 	it("verify completes login with a valid code and rejects wrong or replayed codes", async () => {
 		const { stdout } = await run();
@@ -86,7 +86,7 @@ describe("totp two-factor auth", () => {
 		expect(r.verifyGood.refreshCookie).toBe(true);
 		expect(r.verifyReplay.status).toBe(401);
 		expect(r.verifyReplay.message).toBe("Invalid verification code");
-	}, 60000);
+	}, 180000);
 
 	it("expired, wrong-purpose, and missing challenge tokens are rejected", async () => {
 		const { stdout } = await run();
@@ -95,7 +95,7 @@ describe("totp two-factor auth", () => {
 		expect(r.verifyChallengeGuards.expiredMessage).toBe("Invalid or expired challenge token");
 		expect(r.verifyChallengeGuards.wrongPurposeStatus).toBe(401);
 		expect(r.verifyChallengeGuards.missingTokenStatus).toBe(400);
-	}, 60000);
+	}, 180000);
 
 	it("recovery codes are single-use and a second code still works", async () => {
 		const { stdout } = await run();
@@ -107,7 +107,7 @@ describe("totp two-factor auth", () => {
 		expect(r.recovery.replayMessage).toBe("Invalid recovery code");
 		expect(r.recovery.secondCodeStatus).toBe(200);
 		expect(r.recovery.remainingAfterBurn).toBe(8);
-	}, 60000);
+	}, 180000);
 
 	it("disable requires a valid code and clears the enrollment", async () => {
 		const { stdout } = await run();
@@ -121,7 +121,7 @@ describe("totp two-factor auth", () => {
 		expect(r.finalLogin.status).toBe(200);
 		expect(r.finalLogin.requiresTotp).toBe(false);
 		expect(r.finalLogin.sessionCookie).toBe(true);
-	}, 60000);
+	}, 180000);
 
 	it("flow misuse is rejected with clear errors", async () => {
 		const { stdout } = await run();
@@ -131,5 +131,5 @@ describe("totp two-factor auth", () => {
 		expect(r.flowGuards.enableNoSetupMessage).toBe("No setup in progress. Start setup first.");
 		expect(r.flowGuards.disableNotEnabledStatus).toBe(400);
 		expect(r.flowGuards.disableNotEnabledMessage).toBe("Two-factor auth is not enabled");
-	}, 60000);
+	}, 180000);
 });

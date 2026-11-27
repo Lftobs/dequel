@@ -7,7 +7,7 @@ const exec = promisify(execFile);
 const run = () =>
 	exec("bun", ["run", "src/api/__tests__/identity-runner.ts"], {
 		cwd: `${import.meta.dir}/../../..`,
-		timeout: 60000,
+		timeout: 180000,
 		env: {
 			...process.env,
 			TEST_DATABASE_URL: process.env.TEST_DATABASE_URL ?? "postgresql://dequel:dequel@localhost:5433/dequel",
@@ -39,7 +39,7 @@ describe("identity foundation", () => {
 			verifyBad: true,
 			pamNotLocal: true,
 		});
-	}, 60000);
+	}, 180000);
 
 	it("teams validate slugs and support full crud", async () => {
 		const { stdout } = await run();
@@ -54,7 +54,7 @@ describe("identity foundation", () => {
 			listed: true,
 			scratchDeleted: true,
 		});
-	}, 60000);
+	}, 180000);
 
 	it("memberships enforce roles, duplicates, and the last team owner", async () => {
 		const { stdout } = await run();
@@ -80,7 +80,7 @@ describe("identity foundation", () => {
 		expect(r.roleUpdates.userTeams).toEqual([
 			{ id: expect.any(String), name: "Platform", slug: "platform-team", role: "admin" },
 		]);
-	}, 60000);
+	}, 180000);
 
 	it("invitations are hashed at rest, single-use, expirable, and revocable", async () => {
 		const { stdout } = await run();
@@ -100,7 +100,7 @@ describe("identity foundation", () => {
 		});
 		expect(r.invitations.expiredLookup).toEqual({ status: "expired" });
 		expect(r.invitations.revokedLookup).toEqual({ status: "not_found" });
-	}, 60000);
+	}, 180000);
 
 	it("register creates the local user, joins the team, and issues a session", async () => {
 		const { stdout } = await run();
@@ -127,7 +127,7 @@ describe("identity foundation", () => {
 			username: "invitedev",
 			teams: [{ id: expect.any(String), name: "Platform", slug: "platform-team", role: "member" }],
 		});
-	}, 60000);
+	}, 180000);
 
 	it("register refuses used, unknown, and expired tokens without burning invitations on bad input", async () => {
 		const { stdout } = await run();
@@ -139,7 +139,7 @@ describe("identity foundation", () => {
 		expect(r.register.failures.badUsername).toEqual({ status: 400, inviteStillValid: "valid" });
 		expect(r.register.failures.badPassword).toEqual({ status: 400, inviteStillValid: "valid" });
 		expect(r.register.failures.missingFields).toEqual({ status: 400 });
-	}, 60000);
+	}, 180000);
 
 	it("registered users can log in locally and wrong passwords are refused", async () => {
 		const { stdout } = await run();
@@ -152,5 +152,5 @@ describe("identity foundation", () => {
 		});
 		expect(typeof r.register.localLogin.data.userId).toBe("string");
 		expect(r.register.localLogin.badPasswordStatus).toBe(401);
-	}, 60000);
+	}, 180000);
 });

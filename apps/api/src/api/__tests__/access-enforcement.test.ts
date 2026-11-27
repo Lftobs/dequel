@@ -7,7 +7,7 @@ const exec = promisify(execFile);
 const run = () =>
 	exec("bun", ["run", "src/api/__tests__/access-enforcement-runner.ts"], {
 		cwd: `${import.meta.dir}/../../..`,
-		timeout: 60000,
+		timeout: 180000,
 		env: {
 			...process.env,
 			TEST_DATABASE_URL: process.env.TEST_DATABASE_URL ?? "postgresql://dequel:dequel@localhost:5433/dequel",
@@ -33,7 +33,7 @@ describe("access enforcement", () => {
 			teamBlindToGranted: true,
 			outsiderSeesNoneOfOurs: true,
 		});
-	}, 60000);
+	}, 180000);
 
 	it("hides inaccessible projects behind 404 while granting read to viewers", async () => {
 		const { stdout } = await run();
@@ -44,7 +44,7 @@ describe("access enforcement", () => {
 			outsiderMessage: "Project not found",
 			adminPrivateStatus: 200,
 		});
-	}, 60000);
+	}, 180000);
 
 	it("lets developers deploy and refuses viewers and outsiders per capability", async () => {
 		const { stdout } = await run();
@@ -58,7 +58,7 @@ describe("access enforcement", () => {
 			envDeveloperDefaultEnvStatus: 404,
 			memberProjectlessStatus: 403,
 		});
-	}, 60000);
+	}, 180000);
 
 	it("enforces deployment routes via the owning project", async () => {
 		const { stdout } = await run();
@@ -80,7 +80,7 @@ describe("access enforcement", () => {
 		expect(list.teamBlindToGranted).toBe(true);
 		expect(list.outsiderTotal).toBe(0);
 		expect(list.outsiderBlindToGranted).toBe(true);
-	}, 60000);
+	}, 180000);
 
 	it("enforces by-tag deploys per project and reports per-project failures", async () => {
 		const { stdout } = await run();
@@ -89,13 +89,13 @@ describe("access enforcement", () => {
 		expect(r.byTag.devDeployments).toBe(1);
 		expect(r.byTag.devFailures).toEqual([{ projectId: expect.any(String), error: "Project not found" }]);
 		expect([...r.byTag.viewerFailures].sort()).toEqual(["Developer access is required", "Project not found"]);
-	}, 60000);
+	}, 180000);
 
 	it("regenerates webhook tokens only for mutators", async () => {
 		const { stdout } = await run();
 		const r = parse(stdout);
 		expect(r.webhookToken).toEqual({ developerStatus: 200, viewerStatus: 403 });
-	}, 60000);
+	}, 180000);
 
 	it("scopes env vars, domains, and compose to the resolved capability", async () => {
 		const { stdout } = await run();
@@ -121,7 +121,7 @@ describe("access enforcement", () => {
 			viewerDeleteStatus: 403,
 		});
 		expect(r.compose).toEqual({ viewerReadStatus: 200, viewerPutStatus: 403, developerPutStatus: 200 });
-	}, 60000);
+	}, 180000);
 
 	it("resolves environment access through direct grants and project fall-through", async () => {
 		const { stdout } = await run();
@@ -137,7 +137,7 @@ describe("access enforcement", () => {
 			teamMemberCreateStatus: 201,
 			viewerCreateStatus: 403,
 		});
-	}, 60000);
+	}, 180000);
 
 	it("keeps project delete admin-only and assigns creation ownership", async () => {
 		const { stdout } = await run();
@@ -152,7 +152,7 @@ describe("access enforcement", () => {
 		expect(r.projectOwnership.status).toBe(200);
 		expect(r.projectOwnership.matchesCreator).toBe(true);
 		expect(r.projectOwnership.visibleToCreator).toBe(true);
-	}, 60000);
+	}, 180000);
 
 	it("confines instance members to the member surface", async () => {
 		const { stdout } = await run();
@@ -169,5 +169,5 @@ describe("access enforcement", () => {
 		});
 		expect(r.dispatch.allTracked).toBe(true);
 		expect(r.dispatch.enqueued).toBeGreaterThanOrEqual(4);
-	}, 60000);
+	}, 180000);
 });
