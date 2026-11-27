@@ -37,6 +37,7 @@ export default defineConfig({
 				label: "Projects",
 				items: [
 					"/docs/deployments",
+					"/docs/environments",
 					"/docs/configuration",
 					"/docs/build-methods",
 					"/docs/env-vars",
