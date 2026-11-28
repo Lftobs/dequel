@@ -16,7 +16,7 @@ import { SourceSelectionSection } from "../components/project/create/SourceSelec
 import { TemplateFlow } from "../components/templates/TemplateFlow";
 import { Button } from "../components/ui/button";
 import { useCreateProject } from "../hooks/useProjects";
-import type { CreateProjectInput, Server as DequelServer, GithubRepo, ImagePullPolicy } from "../types";
+import type { CreateProjectInput, Server as DequelServer, GitCloneMode, GithubRepo, ImagePullPolicy } from "../types";
 import type { FrameworkPreset } from "../utils/presets";
 import { slugifyProjectName } from "../utils/slugify";
 
@@ -42,6 +42,10 @@ export function CreateProjectPage() {
 	const [showManualGit, setShowManualGit] = useState(false);
 	const [gitProvider, setGitProvider] = useState<GitProviderValue>("");
 	const [gitToken, setGitToken] = useState("");
+	const [gitCloneMode, setGitCloneMode] = useState<GitCloneMode>("shallow");
+	const [gitSubmodules, setGitSubmodules] = useState(false);
+	const [gitLfs, setGitLfs] = useState(false);
+	const [watchPaths, setWatchPaths] = useState<string[]>([]);
 	const [imageRef, setImageRef] = useState("");
 	const [imagePullPolicy, setImagePullPolicy] = useState<ImagePullPolicy>("always");
 	const [registryId, setRegistryId] = useState("");
@@ -213,6 +217,10 @@ export function CreateProjectPage() {
 				composeServices: composeServicesPayload,
 				gitProvider: sourceType === "git" && gitProvider ? gitProvider : undefined,
 				gitToken: sourceType === "git" && gitToken.trim() ? gitToken.trim() : undefined,
+				gitCloneMode: sourceType === "git" ? gitCloneMode : undefined,
+				gitSubmodules: sourceType === "git" ? gitSubmodules : undefined,
+				gitLfs: sourceType === "git" ? gitLfs : undefined,
+				watchPaths: sourceType === "git" ? watchPaths : undefined,
 				dockerfilePath: buildType === "dockerfile" ? dockerfilePath.trim() || undefined : undefined,
 				dockerTarget: buildType === "dockerfile" ? dockerTarget.trim() || undefined : undefined,
 				imageRef: sourceType === "image" ? imageRef.trim() : undefined,
@@ -359,6 +367,14 @@ export function CreateProjectPage() {
 							setGitProvider={setGitProvider}
 							gitToken={gitToken}
 							setGitToken={setGitToken}
+							gitCloneMode={gitCloneMode}
+							setGitCloneMode={setGitCloneMode}
+							gitSubmodules={gitSubmodules}
+							setGitSubmodules={setGitSubmodules}
+							gitLfs={gitLfs}
+							setGitLfs={setGitLfs}
+							watchPaths={watchPaths}
+							setWatchPaths={setWatchPaths}
 							imageRef={imageRef}
 							setImageRef={setImageRef}
 							imagePullPolicy={imagePullPolicy}

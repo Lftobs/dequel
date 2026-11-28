@@ -56,6 +56,10 @@ export const updateProject = (
 		startCommand?: string | null;
 		gitProvider?: string;
 		gitToken?: string | null;
+		gitCloneMode?: string;
+		gitSubmodules?: boolean;
+		gitLfs?: boolean;
+		watchPaths?: string[];
 		dockerfilePath?: string | null;
 		dockerTarget?: string | null;
 		imageRef?: string | null;

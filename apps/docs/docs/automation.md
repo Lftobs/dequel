@@ -27,10 +27,12 @@ curl -X POST https://dequel.example.com/api/webhooks/deploy/<token> \
   -d '{"branch": "main"}'
 ```
 
-Works for Git and [image](/docs/build-methods) projects alike. **Rotate**
-replaces the token immediately and invalidates the old URL — do this if
-a URL leaked or a CI job was retired. The full URL (including token) is
-copied from the Automation section.
+Works for Git and [image](/docs/build-methods) projects alike. This
+generic URL carries no file list, so project
+[watch paths](/docs/github#watch-paths) never block it — every call
+deploys. **Rotate** replaces the token immediately and invalidates the
+old URL — do this if a URL leaked or a CI job was retired. The full URL
+(including token) is copied from the Automation section.
 
 ## Tags
 

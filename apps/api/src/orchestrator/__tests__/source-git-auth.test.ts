@@ -59,6 +59,102 @@ describe("git URL helpers", () => {
 		expect(detectGitProvider("https://git.example.com/owner/repo")).toBe("generic");
 	});
 
+	test("maps every provider token scheme from host detection and explicit providers", () => {
+		const cases: Array<{
+			name: string;
+			url: string;
+			token?: string | null;
+			provider?: string | null;
+			expected: string;
+		}> = [
+			{
+				name: "github host uses x-access-token",
+				url: "https://github.com/owner/repo",
+				token: "gh-token",
+				expected: "https://x-access-token:gh-token@github.com/owner/repo",
+			},
+			{
+				name: "bitbucket host uses x-token-auth",
+				url: "https://bitbucket.org/owner/repo",
+				token: "bb-token",
+				expected: "https://x-token-auth:bb-token@bitbucket.org/owner/repo",
+			},
+			{
+				name: "gitlab host uses oauth2",
+				url: "https://gitlab.com/owner/repo",
+				token: "gl-token",
+				expected: "https://oauth2:gl-token@gitlab.com/owner/repo",
+			},
+			{
+				name: "gitea host uses oauth2",
+				url: "https://gitea.example.com/owner/repo",
+				token: "gt-token",
+				expected: "https://oauth2:gt-token@gitea.example.com/owner/repo",
+			},
+			{
+				name: "forgejo host detects as gitea and uses oauth2",
+				url: "https://forgejo.example.com/owner/repo",
+				token: "fj-token",
+				expected: "https://oauth2:fj-token@forgejo.example.com/owner/repo",
+			},
+			{
+				name: "codeberg host detects as gitea and uses oauth2",
+				url: "https://codeberg.org/owner/repo",
+				token: "cb-token",
+				expected: "https://oauth2:cb-token@codeberg.org/owner/repo",
+			},
+			{
+				name: "generic host falls back to oauth2",
+				url: "https://git.example.com/owner/repo",
+				token: "gen-token",
+				expected: "https://oauth2:gen-token@git.example.com/owner/repo",
+			},
+			{
+				name: "explicit github provider overrides generic host",
+				url: "https://git.example.com/owner/repo",
+				token: "tok",
+				provider: "github",
+				expected: "https://x-access-token:tok@git.example.com/owner/repo",
+			},
+			{
+				name: "explicit bitbucket provider overrides github host",
+				url: "https://github.com/owner/repo",
+				token: "tok",
+				provider: "bitbucket",
+				expected: "https://x-token-auth:tok@github.com/owner/repo",
+			},
+			{
+				name: "explicit gitea provider overrides gitlab host",
+				url: "https://gitlab.com/owner/repo",
+				token: "tok",
+				provider: "gitea",
+				expected: "https://oauth2:tok@gitlab.com/owner/repo",
+			},
+			{
+				name: "generic provider falls back to host detection",
+				url: "https://github.com/owner/repo",
+				token: "tok",
+				provider: "generic",
+				expected: "https://x-access-token:tok@github.com/owner/repo",
+			},
+			{
+				name: "no token leaves the url untouched",
+				url: "https://github.com/owner/repo",
+				token: null,
+				expected: "https://github.com/owner/repo",
+			},
+			{
+				name: "github enterprise host uses x-access-token",
+				url: "https://acme.github.com/owner/repo",
+				token: "ghe-token",
+				expected: "https://x-access-token:ghe-token@acme.github.com/owner/repo",
+			},
+		];
+		for (const c of cases) {
+			expect(buildAuthenticatedGitUrl(c.url, c.token, c.provider)).toBe(c.expected);
+		}
+	});
+
 	test("identifies https git urls", () => {
 		expect(isHttpsGitUrl("https://gitlab.com/owner/repo")).toBe(true);
 		expect(isHttpsGitUrl("http://gitlab.com/owner/repo")).toBe(false);

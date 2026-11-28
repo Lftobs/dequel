@@ -97,3 +97,51 @@ describe("validateProjectConfig", () => {
 		expect(validateProjectConfig({ tags: ["api"] }, { partial: true }).error).toBeUndefined();
 	});
 });
+
+describe("git controls validation", () => {
+	test("accepts shallow and full clone modes and rejects anything else", () => {
+		expect(validateProjectConfig({ gitCloneMode: "shallow" }).error).toBeUndefined();
+		expect(validateProjectConfig({ gitCloneMode: "full" }).error).toBeUndefined();
+		expect(validateProjectConfig({ gitCloneMode: "deep" }).error).toContain("gitCloneMode must be shallow or full");
+		expect(validateProjectConfig({ gitCloneMode: "deep" }, { partial: true }).error).toContain("gitCloneMode");
+	});
+
+	test("rejects non-boolean submodule and lfs flags", () => {
+		expect(validateProjectConfig({ gitSubmodules: "yes" }).error).toContain("gitSubmodules must be a boolean");
+		expect(validateProjectConfig({ gitLfs: 1 }).error).toContain("gitLfs must be a boolean");
+		expect(validateProjectConfig({ gitSubmodules: true, gitLfs: true }).error).toBeUndefined();
+	});
+
+	test("rejects watch paths that are not an array", () => {
+		expect(validateProjectConfig({ watchPaths: "src" }).error).toContain("watchPaths must be an array");
+	});
+
+	test("trims, lowercases, and dedupes watch paths", () => {
+		const result = validateProjectConfig({ watchPaths: ["/Src/", " src ", "/SRC/", ""] });
+		expect(result.error).toBeUndefined();
+		expect(result.watchPaths).toEqual(["/src/", "src"]);
+	});
+
+	test("caps watch paths at 50 entries", () => {
+		const many = Array.from({ length: 51 }, (_, index) => `path-${index}`);
+		expect(validateProjectConfig({ watchPaths: many }).error).toContain("watchPaths accepts at most 50 entries");
+		expect(validateProjectConfig({ watchPaths: many.slice(0, 50) }).error).toBeUndefined();
+	});
+
+	test("rejects watch path entries longer than 200 characters", () => {
+		const long = `a/${"x".repeat(200)}`;
+		expect(validateProjectConfig({ watchPaths: [long] }).error).toContain(
+			"watchPaths entries must be at most 200 characters",
+		);
+		expect(validateProjectConfig({ watchPaths: [`a/${"x".repeat(150)}`] }).error).toBeUndefined();
+	});
+
+	test("round-trips a full git controls payload", () => {
+		const result = validateProjectConfig(
+			{ gitCloneMode: "full", gitSubmodules: true, gitLfs: true, watchPaths: ["/Apps/API"] },
+			{ partial: true },
+		);
+		expect(result.error).toBeUndefined();
+		expect(result.watchPaths).toEqual(["/apps/api"]);
+	});
+});

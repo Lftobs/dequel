@@ -280,6 +280,13 @@ export class PipelineOrchestrator {
 						deployment.commitSha ?? undefined,
 						deployment.projectId ? await getProjectGitToken(deployment.projectId).catch(() => null) : null,
 						project?.gitProvider,
+						project
+							? {
+									cloneMode: project.gitCloneMode,
+									submodules: project.gitSubmodules,
+									lfs: project.gitLfs,
+								}
+							: undefined,
 					);
 					const sha = await getHeadSha(workspacePath);
 					if (sha) {

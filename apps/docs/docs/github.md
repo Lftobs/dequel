@@ -38,6 +38,42 @@ Dequel stores the token server-side and shows a connected badge.
 Disconnect any time from the same tab; webhooks already installed keep
 working until removed.
 
+## Clone options
+
+**Settings → Git** (and the project wizard) controls how the repo is
+cloned on every deploy:
+
+| Option | Behavior |
+|---|---|
+| **Clone depth** | `Shallow` (default) fetches only the last commit — fastest. `Full history` clones everything; required when your build derives a version from git tags or history. |
+| **Submodules** | Adds `--recurse-submodules --shallow-submodules` to the clone so nested repos come along. |
+| **Git LFS** | Runs `git lfs install` and `git lfs pull` after cloning so large-file objects are present. The build host needs the `git-lfs` package; without it the deploy fails with a clear `git-lfs is required` message instead of silently building without assets. |
+
+## Watch paths
+
+Monorepos can skip no-op builds. Under **Settings → Git**, add watch
+paths like `/src/` or `apps/api`: when the GitHub push webhook fires, a
+deploy only starts when at least one changed file starts with a watch
+path (case-insensitive, leading `/` optional — plain prefix match).
+
+The changed files come from the GitHub **push webhook payload**: each
+entry in `commits[]` carries `added`, `modified`, and `removed` arrays
+of file paths. When the trigger has no file list — the generic
+[deploy webhook](/docs/automation), tag deploys, or a manual deploy —
+watch paths are ignored and the deploy proceeds.
+
+The webhook response says what happened:
+
+```json
+{
+  "deploymentIds": ["..."],
+  "skipped": [{ "projectId": "...", "name": "web", "reason": "changed files do not match any watch path" }]
+}
+```
+
+A push touching only `.github/` on an app watching `/src/` shows up in
+`skipped` with that reason and no deployment is created for it.
+
 ## Any Git provider
 
 Private repositories outside GitHub — GitLab, Bitbucket, Gitea,

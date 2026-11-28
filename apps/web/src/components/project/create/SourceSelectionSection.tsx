@@ -2,8 +2,9 @@ import { useQuery } from "@tanstack/react-query";
 import { CheckCircle2, Container, FolderGit2, GitBranch, Link2, Upload } from "lucide-react";
 import * as api from "../../../api/client";
 import { cn } from "../../../lib/utils";
-import type { GithubRepo, ImagePullPolicy } from "../../../types";
+import type { GitCloneMode, GithubRepo, ImagePullPolicy } from "../../../types";
 import { RepoPicker } from "../../github/RepoPicker";
+import { GitControlsFields } from "../git/GitControlsFields";
 import { Button } from "../../ui/button";
 import { Input } from "../../ui/input";
 import { GitAuthFields, type GitProviderValue } from "./GitAuthFields";
@@ -31,6 +32,14 @@ interface SourceSelectionSectionProps {
 	setGitProvider: (v: GitProviderValue) => void;
 	gitToken: string;
 	setGitToken: (v: string) => void;
+	gitCloneMode: GitCloneMode;
+	setGitCloneMode: (v: GitCloneMode) => void;
+	gitSubmodules: boolean;
+	setGitSubmodules: (v: boolean) => void;
+	gitLfs: boolean;
+	setGitLfs: (v: boolean) => void;
+	watchPaths: string[];
+	setWatchPaths: (v: string[]) => void;
 	imageRef: string;
 	setImageRef: (v: string) => void;
 	imagePullPolicy: ImagePullPolicy;
@@ -84,6 +93,14 @@ export function SourceSelectionSection({
 	setGitProvider,
 	gitToken,
 	setGitToken,
+	gitCloneMode,
+	setGitCloneMode,
+	gitSubmodules,
+	setGitSubmodules,
+	gitLfs,
+	setGitLfs,
+	watchPaths,
+	setWatchPaths,
 	imageRef,
 	setImageRef,
 	imagePullPolicy,
@@ -229,6 +246,20 @@ export function SourceSelectionSection({
 							setProvider={setGitProvider}
 							token={gitToken}
 							setToken={setGitToken}
+						/>
+					</div>
+
+					<div className="p-4 rounded-xl bg-[#121215] border border-[#22222a]">
+						<GitControlsFields
+							idPrefix="git-create"
+							cloneMode={gitCloneMode}
+							setCloneMode={setGitCloneMode}
+							submodules={gitSubmodules}
+							setSubmodules={setGitSubmodules}
+							lfs={gitLfs}
+							setLfs={setGitLfs}
+							watchPaths={watchPaths}
+							setWatchPaths={setWatchPaths}
 						/>
 					</div>
 				</div>

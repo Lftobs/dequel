@@ -1,4 +1,5 @@
 export type GitProvider = "github" | "gitlab" | "bitbucket" | "gitea" | "generic";
+export type GitCloneMode = "shallow" | "full";
 export type ImagePullPolicy = "always" | "if-not-present" | "never";
 export type RestartPolicy = "no" | "always" | "unless-stopped" | "on-failure";
 export type HealthCheckType = "none" | "http" | "tcp" | "command";
@@ -38,6 +39,10 @@ export interface Project {
 	startCommand: string | null;
 	gitProvider: GitProvider;
 	hasGitToken: boolean;
+	gitCloneMode: GitCloneMode;
+	gitSubmodules: boolean;
+	gitLfs: boolean;
+	watchPaths: string[];
 	dockerfilePath: string | null;
 	dockerTarget: string | null;
 	imageRef: string | null;
@@ -84,6 +89,10 @@ export interface CreateProjectInput {
 	startCommand?: string | null;
 	gitProvider?: GitProvider;
 	gitToken?: string | null;
+	gitCloneMode?: GitCloneMode;
+	gitSubmodules?: boolean;
+	gitLfs?: boolean;
+	watchPaths?: string[];
 	dockerfilePath?: string | null;
 	dockerTarget?: string | null;
 	imageRef?: string | null;

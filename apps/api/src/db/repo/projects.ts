@@ -65,6 +65,10 @@ const mapProject = (row: typeof projects.$inferSelect): Project => {
 		startCommand: row.startCommand ?? null,
 		gitProvider: (row.gitProvider ?? "github") as Project["gitProvider"],
 		hasGitToken,
+		gitCloneMode: (row.gitCloneMode ?? "shallow") as Project["gitCloneMode"],
+		gitSubmodules: Boolean(row.gitSubmodules),
+		gitLfs: Boolean(row.gitLfs),
+		watchPaths: Array.isArray(row.watchPaths) ? (row.watchPaths as string[]) : [],
 		dockerfilePath: row.dockerfilePath ?? null,
 		dockerTarget: row.dockerTarget ?? null,
 		imageRef: row.imageRef ?? null,
@@ -128,6 +132,10 @@ export const createProject = async (input: CreateProjectInput): Promise<Project>
 			gitTokenEncrypted: token.encrypted,
 			gitTokenIv: token.iv,
 			gitTokenTag: token.tag,
+			gitCloneMode: input.gitCloneMode ?? "shallow",
+			gitSubmodules: input.gitSubmodules ?? false,
+			gitLfs: input.gitLfs ?? false,
+			watchPaths: input.watchPaths ?? [],
 			dockerfilePath: input.dockerfilePath ?? "Dockerfile",
 			dockerTarget: input.dockerTarget ?? null,
 			imageRef: input.imageRef ?? null,
@@ -288,6 +296,10 @@ export const updateProject = async (id: string, patch: Partial<CreateProjectInpu
 	if (patch.outputDir !== undefined) updates.outputDir = patch.outputDir;
 	if (patch.startCommand !== undefined) updates.startCommand = patch.startCommand;
 	if (patch.gitProvider !== undefined) updates.gitProvider = patch.gitProvider;
+	if (patch.gitCloneMode !== undefined) updates.gitCloneMode = patch.gitCloneMode;
+	if (patch.gitSubmodules !== undefined) updates.gitSubmodules = patch.gitSubmodules;
+	if (patch.gitLfs !== undefined) updates.gitLfs = patch.gitLfs;
+	if (patch.watchPaths !== undefined) updates.watchPaths = patch.watchPaths;
 	if (patch.gitToken !== undefined) {
 		const token = encryptGitToken(patch.gitToken);
 		updates.gitTokenEncrypted = token.encrypted;

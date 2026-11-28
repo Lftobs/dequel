@@ -72,6 +72,21 @@ export const resolveProjectGitUrl = async (projectId: string | null | undefined,
 
 const shq = (value: string) => `'${value.replace(/'/g, `'\\''`)}'`;
 
+export interface GitCloneOptions {
+	cloneMode?: "shallow" | "full";
+	submodules?: boolean;
+	lfs?: boolean;
+}
+
+export const ensureGitLfsAvailable = async (cwd: string, env?: Record<string, string>) => {
+	const res = await safeSpawn("git", ["lfs", "install"], { cwd, timeoutMs: 60_000, env });
+	if (res.code !== 0) {
+		throw new Error(
+			`git-lfs is required for this project but is not available on the build host: ${res.stderr || res.stdout}`,
+		);
+	}
+};
+
 export const buildGitAuthEnv = (authedUrl: string): { env: Record<string, string>; cleanUrl: string } | null => {
 	const cleanUrl = redactGitUrl(authedUrl);
 	if (cleanUrl === authedUrl) return null;
@@ -103,6 +118,7 @@ export const prepareSourceWorkspace = async (
 	commitSha?: string,
 	token?: string | null,
 	provider?: string | null,
+	gitOptions?: GitCloneOptions,
 ) => {
 	const root = join(config.workspaceRoot, deploymentId);
 	await rm(root, { recursive: true, force: true });
@@ -110,19 +126,38 @@ export const prepareSourceWorkspace = async (
 	const authedUrl = buildAuthenticatedGitUrl(gitUrl, token, provider);
 	const auth = buildGitAuthEnv(authedUrl);
 	const remoteUrl = auth?.cleanUrl ?? authedUrl;
+	const shallow = (gitOptions?.cloneMode ?? "shallow") === "shallow";
+	const submodules = gitOptions?.submodules === true;
+	const lfs = gitOptions?.lfs === true;
+	if (lfs) {
+		await ensureGitLfsAvailable(root, auth?.env);
+	}
 	if (commitSha) {
 		if (!isValidSha(commitSha)) {
 			throw new Error(`Invalid commit SHA: ${commitSha}`);
 		}
+		const fetchArgs = ["fetch"];
+		if (shallow) fetchArgs.push("--depth", "1");
+		fetchArgs.push("origin", commitSha);
 		await run("git", ["init"], root, auth?.env);
 		await run("git", ["remote", "add", "origin", remoteUrl], root, auth?.env);
-		await run("git", ["fetch", "--depth", "1", "origin", commitSha], root, auth?.env);
+		await run("git", fetchArgs, root, auth?.env);
 		await run("git", ["checkout", "FETCH_HEAD"], root);
+		if (submodules) {
+			const updateArgs = ["submodule", "update", "--init", "--recursive"];
+			if (shallow) updateArgs.push("--depth", "1");
+			await run("git", updateArgs, root, auth?.env);
+		}
 	} else {
-		const args = ["clone", "--depth", "1"];
+		const args = ["clone"];
+		if (shallow) args.push("--depth", "1");
 		if (branch) args.push("--branch", branch);
+		if (submodules) args.push("--recurse-submodules", "--shallow-submodules");
 		args.push(remoteUrl, root);
 		await run("git", args, undefined, auth?.env);
+	}
+	if (lfs) {
+		await run("git", ["lfs", "pull"], root);
 	}
 	return root;
 };

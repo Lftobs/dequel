@@ -1,5 +1,5 @@
 import { useLocation, useNavigate, useSearch } from "@tanstack/react-router";
-import { Activity, AlertTriangle, Layers, Megaphone, Sliders, Terminal } from "lucide-react";
+import { Activity, AlertTriangle, FolderGit2, Layers, Megaphone, Sliders, Terminal } from "lucide-react";
 import { useProject } from "../../../hooks/useProjects";
 import { cn } from "../../../lib/utils";
 import { AutomationSettingsSection } from "./AutomationSettingsSection";
@@ -8,12 +8,13 @@ import { ComposeSettingsSection } from "./ComposeSettingsSection";
 import { DeleteProjectCard } from "./DeleteProjectCard";
 import { DeploySettingsSection } from "./DeploySettingsSection";
 import { GeneralSettingsSection } from "./GeneralSettingsSection";
+import { GitSettingsSection } from "./GitSettingsSection";
 
 interface ProjectSettingsTabProps {
 	projectId: string;
 }
 
-type SettingsSection = "general" | "build" | "deploy" | "automation" | "compose" | "danger";
+type SettingsSection = "general" | "git" | "build" | "deploy" | "automation" | "compose" | "danger";
 
 export function ProjectSettingsTab({ projectId }: ProjectSettingsTabProps) {
 	const { data: project } = useProject(projectId);
@@ -36,6 +37,7 @@ export function ProjectSettingsTab({ projectId }: ProjectSettingsTabProps) {
 
 	const navItems: { id: SettingsSection; label: string; icon: typeof Sliders; badge?: string }[] = [
 		{ id: "general", label: "General", icon: Sliders },
+		{ id: "git", label: "Git", icon: FolderGit2 },
 		{ id: "build", label: "Build Strategy", icon: Terminal },
 		{ id: "deploy", label: "Deploy & Runtime", icon: Activity },
 		{ id: "automation", label: "Automation", icon: Megaphone },
@@ -97,6 +99,7 @@ export function ProjectSettingsTab({ projectId }: ProjectSettingsTabProps) {
 				{/* Section content */}
 				<div className="flex-1 w-full min-w-0">
 					{activeSection === "general" && <GeneralSettingsSection project={project} />}
+					{activeSection === "git" && <GitSettingsSection project={project} />}
 					{activeSection === "build" && <BuildSettingsSection project={project} />}
 					{activeSection === "deploy" && <DeploySettingsSection project={project} />}
 					{activeSection === "automation" && <AutomationSettingsSection project={project} />}

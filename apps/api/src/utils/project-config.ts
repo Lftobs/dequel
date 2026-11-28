@@ -1,8 +1,9 @@
-import type { HealthCheckConfig, ImagePullPolicy, RestartPolicy } from "../types";
+import type { GitCloneMode, HealthCheckConfig, ImagePullPolicy, RestartPolicy } from "../types";
 
 export const BUILD_TYPES = new Set(["railpack", "compose", "dockerfile"]);
 export const SOURCE_TYPES = new Set(["git", "upload", "image"]);
 export const GIT_PROVIDERS = new Set(["github", "gitlab", "bitbucket", "gitea", "generic"]);
+export const GIT_CLONE_MODES = new Set<GitCloneMode>(["shallow", "full"]);
 export const IMAGE_PULL_POLICIES = new Set<ImagePullPolicy>(["always", "if-not-present", "never"]);
 export const RESTART_POLICIES = new Set<RestartPolicy>(["no", "always", "unless-stopped", "on-failure"]);
 export const HEALTH_CHECK_TYPES = new Set(["none", "http", "tcp", "command"]);
@@ -18,6 +19,17 @@ export const normalizeTags = (value: unknown): string[] => {
 				.filter((tag) => tag.length > 0 && tag.length <= 32 && /^[a-z0-9][a-z0-9._-]*$/.test(tag)),
 		),
 	].slice(0, 20);
+};
+
+export const validateWatchPaths = (value: unknown): { value?: string[]; error?: string } => {
+	if (value === undefined || value === null) return {};
+	if (!Array.isArray(value)) return { error: "watchPaths must be an array" };
+	const trimmed = value.map((path) => String(path).trim().toLowerCase());
+	if (trimmed.some((path) => path.length > 200)) {
+		return { error: "watchPaths entries must be at most 200 characters" };
+	}
+	if (trimmed.length > 50) return { error: "watchPaths accepts at most 50 entries" };
+	return { value: [...new Set(trimmed.filter((path) => path.length > 0))] };
 };
 
 export const validateHealthCheck = (value: unknown): { value?: HealthCheckConfig; error?: string } => {
@@ -59,7 +71,7 @@ export const validateHealthCheck = (value: unknown): { value?: HealthCheckConfig
 export const validateProjectConfig = (
 	body: any,
 	options: { partial?: boolean } = {},
-): { error?: string; healthCheck?: HealthCheckConfig | null; tags?: string[] } => {
+): { error?: string; healthCheck?: HealthCheckConfig | null; tags?: string[]; watchPaths?: string[] } => {
 	if (body?.buildType !== undefined && !BUILD_TYPES.has(String(body.buildType))) {
 		return { error: "buildType must be railpack, compose, or dockerfile" };
 	}
@@ -68,6 +80,18 @@ export const validateProjectConfig = (
 	}
 	if (body?.gitProvider !== undefined && !GIT_PROVIDERS.has(String(body.gitProvider))) {
 		return { error: "gitProvider must be github, gitlab, bitbucket, gitea, or generic" };
+	}
+	if (body?.gitCloneMode !== undefined && !GIT_CLONE_MODES.has(String(body.gitCloneMode))) {
+		return { error: "gitCloneMode must be shallow or full" };
+	}
+	if (body?.gitSubmodules !== undefined && typeof body.gitSubmodules !== "boolean") {
+		return { error: "gitSubmodules must be a boolean" };
+	}
+	if (body?.gitLfs !== undefined && typeof body.gitLfs !== "boolean") {
+		return { error: "gitLfs must be a boolean" };
+	}
+	if (body?.watchPaths !== undefined && !Array.isArray(body.watchPaths)) {
+		return { error: "watchPaths must be an array" };
 	}
 	if (body?.imagePullPolicy !== undefined && !IMAGE_PULL_POLICIES.has(body.imagePullPolicy)) {
 		return { error: "imagePullPolicy must be always, if-not-present, or never" };
@@ -99,6 +123,8 @@ export const validateProjectConfig = (
 	if (body?.tags !== undefined && !Array.isArray(body.tags)) {
 		return { error: "tags must be an array" };
 	}
+	const watch = validateWatchPaths(body?.watchPaths);
+	if (watch.error) return { error: watch.error };
 	const health = validateHealthCheck(body?.healthCheck);
 	if (health.error) return { error: health.error };
 	if (!options.partial) {
@@ -113,5 +139,6 @@ export const validateProjectConfig = (
 	return {
 		healthCheck: health.value,
 		tags: body?.tags !== undefined ? normalizeTags(body.tags) : undefined,
+		watchPaths: watch.value,
 	};
 };

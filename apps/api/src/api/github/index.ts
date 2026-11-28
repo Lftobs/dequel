@@ -9,6 +9,7 @@ import {
 	setGithubIntegration,
 } from "../../db/repo";
 import { orchestrator } from "../../orchestrator";
+import { WATCH_PATHS_SKIP_REASON, extractGithubChangedFiles, matchesWatchPaths } from "../../utils/watch-paths";
 import { fail, ok } from "../response";
 
 const validateToken = async (token: string): Promise<boolean> => {
@@ -435,8 +436,18 @@ export const githubRoutes = new Elysia({ prefix: "/github" })
 			return ok({ ignored: `branch "${branch}" does not match any watching project's branch` }, "Event ignored");
 		}
 
+		const changedFiles = extractGithubChangedFiles(payload);
 		const deploymentIds: string[] = [];
+		const skipped: { projectId: string; name: string; reason: string }[] = [];
 		for (const project of targets) {
+			const watchPaths = project.watchPaths ?? [];
+			if (changedFiles && watchPaths.length > 0 && !matchesWatchPaths(changedFiles, watchPaths)) {
+				skipped.push({ projectId: project.id, name: project.name, reason: WATCH_PATHS_SKIP_REASON });
+				console.log(
+					`[GitWebhook] skipped delivery=${delivery} project=${project.name}: ${WATCH_PATHS_SKIP_REASON} (watches: ${watchPaths.join(", ")})`,
+				);
+				continue;
+			}
 			const dep = await createDeployment({
 				projectId: project.id,
 				serverId: project.serverId,
@@ -452,5 +463,11 @@ export const githubRoutes = new Elysia({ prefix: "/github" })
 			);
 		}
 
-		return ok({ deploymentIds }, "Deployments triggered");
+		const message =
+			deploymentIds.length > 0 && skipped.length > 0
+				? "Deployments triggered; some projects skipped"
+				: deploymentIds.length === 0 && skipped.length > 0
+					? "Skipped: no watched paths changed"
+					: "Deployments triggered";
+		return ok({ deploymentIds, skipped }, message);
 	});
