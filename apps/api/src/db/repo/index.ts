@@ -1,4 +1,12 @@
-export type { Route } from "../../types";
+export type {
+	AccessCapabilities,
+	GrantAccessInput,
+	ResourceAccessGrant,
+	Route,
+	TeamInvitationWithInviter,
+	TeamWithMembership,
+	UserWithTeamCount,
+} from "../../types";
 export type { Environment, EnvironmentWithCounts } from "../../types/environments";
 export {
 	acknowledgeAgentJob,
@@ -139,6 +147,18 @@ export {
 	listNotificationChannels,
 	updateNotificationChannel,
 } from "./notifications";
+export {
+	createOauthProvider,
+	deleteOauthProvider,
+	findOrCreateOauthUser,
+	getEnabledProvidersPublic,
+	getOauthProviderById,
+	getOauthProviderCredentials,
+	listOauthProviders,
+	OauthProviderError,
+	updateOauthProvider,
+	upsertGithubProvider,
+} from "./oauth";
 export { getPlatformSettings, setIngressServer } from "./platform-settings";
 export type { ProjectCleanupInfo } from "./projects";
 export {
@@ -167,6 +187,16 @@ export {
 	updateRegistry,
 } from "./registries";
 export {
+	AccessValidationError,
+	grantAccess,
+	listAccess,
+	listAccessForUser,
+	listReadableProjectIds,
+	NO_ACCESS,
+	resolveAccess,
+	revokeAccess,
+} from "./resource-access";
+export {
 	deleteRoute,
 	deleteRouteByHostname,
 	deleteRoutesByDeployment,
@@ -177,18 +207,6 @@ export {
 	updateRouteStatus,
 	upsertRoute,
 } from "./routes";
-export type { AccessCapabilities, GrantAccessInput, ResourceAccessGrant } from "../../types";
-export type { TeamInvitationWithInviter, TeamWithMembership, UserWithTeamCount } from "../../types";
-export {
-	AccessValidationError,
-	grantAccess,
-	listAccess,
-	listAccessForUser,
-	listReadableProjectIds,
-	NO_ACCESS,
-	resolveAccess,
-	revokeAccess,
-} from "./resource-access";
 export {
 	deleteScalingPolicy,
 	getScalingPolicy,
@@ -227,6 +245,24 @@ export {
 	listSshKeys,
 	resolveServerSshKey,
 } from "./ssh-keys";
+export {
+	createTask,
+	deleteTask,
+	failInterruptedTaskRuns,
+	getTaskById,
+	hasRunningTaskRun,
+	hasTaskRunStartedSince,
+	listEnabledTasks,
+	listRuns,
+	listTasks,
+	markTaskSkipped,
+	pruneFinishedRuns,
+	recordTaskFinish,
+	recordTaskRunStart,
+	TASK_OUTPUT_LIMIT,
+	TaskValidationError,
+	updateTask,
+} from "./tasks";
 export {
 	acceptInvitation,
 	addTeamMember,
@@ -270,20 +306,8 @@ export {
 	LastInstanceOwnerError,
 	listUsers,
 	mapUser,
-	updateUser,
 	UserValidationError,
+	updateUser,
 	verifyLocalUser,
 } from "./users";
-export {
-	createOauthProvider,
-	deleteOauthProvider,
-	findOrCreateOauthUser,
-	getEnabledProvidersPublic,
-	getOauthProviderById,
-	getOauthProviderCredentials,
-	listOauthProviders,
-	OauthProviderError,
-	updateOauthProvider,
-	upsertGithubProvider,
-} from "./oauth";
 export { createVolume, deleteVolume, getVolumeById, listVolumes } from "./volumes";

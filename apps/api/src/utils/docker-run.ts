@@ -67,11 +67,16 @@ export function dockerExecStream(containerName: string, cmd: string[], server?: 
 	return child.stdout!;
 }
 
-export async function dockerExec(containerName: string, cmd: string[], server?: Server | null): Promise<ExecResult> {
+export async function dockerExec(
+	containerName: string,
+	cmd: string[],
+	server?: Server | null,
+	opts?: { timeoutMs?: number },
+): Promise<ExecResult> {
 	const targetArgs = getDockerTargetArgs(server);
 	const args = ["exec", containerName, ...cmd];
 	const fullArgs = targetArgs.length > 0 ? [...targetArgs, ...args] : args;
-	const res = await safeSpawn("docker", fullArgs, { timeoutMs: 60_000 });
+	const res = await safeSpawn("docker", fullArgs, { timeoutMs: opts?.timeoutMs ?? 60_000 });
 	return {
 		code: res.code,
 		stdout: res.stdout,

@@ -15,8 +15,8 @@ import { environmentsRoutes } from "./environments";
 import { githubRoutes } from "./github";
 import { healthRoutes } from "./health";
 import { notificationsRoutes } from "./notifications";
-import { openApiRoutes } from "./openapi";
 import { oauthProvidersRoutes } from "./oauth-providers";
+import { openApiRoutes } from "./openapi";
 import { projectsRoutes } from "./projects";
 import { projectAccessRoutes } from "./projects/access";
 import { projectAutomationRoutes } from "./projects/automation";
@@ -35,10 +35,11 @@ import { settingsRoutes } from "./settings";
 import { llmSettingsRoutes } from "./settings/llm";
 import { sharedEnvLinksRoutes, sharedEnvVarsRoutes } from "./shared-env-vars";
 import { sshKeysRoutes } from "./ssh-keys";
-import { templateRoutes } from "./templates";
+import { tasksRoutes } from "./tasks";
+import { teamsRoutes } from "./teams/index";
 import { teamInvitationsRoutes } from "./teams/invitations";
 import { teamMembersRoutes } from "./teams/members";
-import { teamsRoutes } from "./teams/index";
+import { templateRoutes } from "./templates";
 import { usersRoutes } from "./users";
 import { volumesRoutes } from "./volumes";
 
@@ -95,6 +96,7 @@ export const apiRoutes = new Elysia({
 	.use(envVarsRoutes)
 	.use(sharedEnvVarsRoutes)
 	.use(sharedEnvLinksRoutes)
+	.use(tasksRoutes)
 	.use(sshKeysRoutes)
 	.use(volumesRoutes)
 	.use(databasesRoutes)

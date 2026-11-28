@@ -29,6 +29,7 @@ export * from "./environments";
 export * from "./http";
 export * from "./oauth";
 export * from "./platform";
+export * from "./tasks";
 export * from "./teams";
 export * from "./users";
 

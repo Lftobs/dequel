@@ -8,7 +8,7 @@ import { startDatabaseMonitoring } from "./databases/manager";
 import { getDb } from "./db/db-provider";
 import { migrateEncryptionKeys } from "./db/encryption-migration";
 import { migrate } from "./db/migrate";
-import { ensureLocalServer } from "./db/repo";
+import { ensureLocalServer, failInterruptedTaskRuns } from "./db/repo";
 import { markInterruptedDiagRuns } from "./db/repo/diag-runs";
 import { deployments, projects } from "./db/schema";
 import { alertEvaluator } from "./monitoring/evaluator";
@@ -18,6 +18,7 @@ import { startBuildCleanup } from "./orchestrator/cleanup";
 import { startFailoverMonitor } from "./orchestrator/failover";
 import { startAbandonedJobCleanup, startReconciliation, startStaleAgentCleanup } from "./orchestrator/reconciliation";
 import { scalingEngine } from "./scaling/engine";
+import { startTaskScheduler } from "./scheduling/tasks";
 import { serverManager } from "./servers/manager";
 import { cleanupExpiredTokens, initAuth } from "./utils/auth";
 import { config } from "./utils/config";
@@ -40,6 +41,8 @@ const bootstrap = async () => {
 	await ensureLocalServer();
 	const interrupted = await markInterruptedDiagRuns().catch(() => 0);
 	if (interrupted > 0) console.log(`[Fixdiag] Marked ${interrupted} interrupted diagnosis run(s) as failed`);
+	const interruptedRuns = await failInterruptedTaskRuns().catch(() => 0);
+	if (interruptedRuns > 0) console.log(`[Tasks] Marked ${interruptedRuns} interrupted task run(s) as failed`);
 	await orchestrator.reconcileState();
 	orchestrator.startWorker();
 	scalingEngine.start();
@@ -54,6 +57,7 @@ const bootstrap = async () => {
 	startStaleAgentCleanup();
 	startAbandonedJobCleanup();
 	startBackupScheduler();
+	startTaskScheduler();
 	setInterval(() => {
 		cleanupExpiredTokens().catch(() => {});
 	}, 60_000);

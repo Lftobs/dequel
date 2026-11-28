@@ -14,3 +14,4 @@ export * from "./registries";
 export * from "./restore-tests";
 export * from "./servers";
 export * from "./settings";
+export * from "./tasks";

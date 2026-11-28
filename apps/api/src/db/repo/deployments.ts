@@ -93,10 +93,15 @@ export const listDeployments = async (projectId?: string, offset = 0, limit = 50
 	return rows.map(mapDeployment);
 };
 
-export const getLatestRunningDeployment = async (projectId: string): Promise<Deployment | null> => {
+export const getLatestRunningDeployment = async (
+	projectId: string,
+	environmentId?: string | null,
+): Promise<Deployment | null> => {
 	const db = await getDb();
+	const conditions = [eq(deployments.projectId, projectId), eq(deployments.status, "running")];
+	if (environmentId) conditions.push(eq(deployments.environmentId, environmentId));
 	const [row] = await deploymentQuery(db)
-		.where(and(eq(deployments.projectId, projectId), eq(deployments.status, "running")))
+		.where(and(...conditions))
 		.orderBy(desc(deployments.createdAt))
 		.limit(1)
 		.execute();

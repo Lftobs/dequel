@@ -13,6 +13,7 @@ import { LogsTab } from "../components/project/logs/LogsTab";
 import { ObservabilityTab } from "../components/project/observability/ObservabilityTab";
 import { ScalingTab } from "../components/project/scaling/ScalingTab";
 import { ProjectSettingsTab } from "../components/project/settings/ProjectSettingsTab";
+import { TasksTab } from "../components/project/tasks/TasksTab";
 import { VolumesTab } from "../components/project/volumes/VolumesTab";
 import { Button } from "../components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
@@ -153,6 +154,7 @@ export function ProjectDetail({ projectId }: { projectId: string }) {
 					<TabsTrigger value="volumes">Volumes</TabsTrigger>
 					<TabsTrigger value="domains">Domains</TabsTrigger>
 					<TabsTrigger value="scaling">Scaling</TabsTrigger>
+					<TabsTrigger value="tasks">Tasks</TabsTrigger>
 					<TabsTrigger value="alerts">Alerts</TabsTrigger>
 					<TabsTrigger value="observability">Observability</TabsTrigger>
 					<TabsTrigger value="logs">Logs</TabsTrigger>
@@ -174,6 +176,13 @@ export function ProjectDetail({ projectId }: { projectId: string }) {
 				</TabsContent>
 				<TabsContent value="scaling">
 					<ScalingTab projectId={projectId} />
+				</TabsContent>
+				<TabsContent value="tasks">
+					<TasksTab
+						projectId={projectId}
+						environments={environments}
+						defaultEnvironmentId={selectedEnvironment?.id ?? null}
+					/>
 				</TabsContent>
 				<TabsContent value="alerts">
 					<AlertsTab projectId={projectId} />
