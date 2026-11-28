@@ -21,13 +21,34 @@ export const queueRemoteRollback = async (deployment: Deployment, project: Proje
 		throw new Error("Remote rollback requires an agent server");
 	if (project?.buildType === "compose") throw new Error("Rollback is not supported for Docker Compose deployments");
 
-	const { createAgentJob, listEnvironmentVariablesForDeploy, listVolumes, updateDeploymentStatus, appendLog } =
-		await getRepo();
+	const {
+		createAgentJob,
+		listEnvironmentVariablesForDeploy,
+		listVolumes,
+		recordDeploymentFailure,
+		updateDeploymentStatus,
+		appendLog,
+	} = await getRepo();
 	const environmentVariables = await listEnvironmentVariablesForDeploy(
 		deployment.projectId ?? "",
 		deployment.environmentId ?? undefined,
 	);
-	const volumes = await listVolumes(deployment.projectId ?? "");
+	const vols = await listVolumes(deployment.projectId ?? "");
+	let volumes = vols.map((v) => ({
+		volumeName: v.dockerVolumeName ?? `vol-${v.id.slice(0, 12)}`,
+		mountPath: v.mountPath,
+	}));
+	const { agentMountVolumes } = await import("../orchestrator/mounts");
+	const mountVolumes = await agentMountVolumes(
+		deployment.projectId ?? "",
+		deployment.environmentId ?? undefined,
+		server,
+	).catch(async (error) => {
+		const message = error instanceof Error ? error.message : String(error);
+		await recordDeploymentFailure({ deploymentId: deployment.id, reason: message, source: "agent" });
+		throw new Error(message);
+	});
+	volumes = [...volumes, ...mountVolumes];
 
 	const payload = {
 		deploymentId: deployment.id,
@@ -38,10 +59,7 @@ export const queueRemoteRollback = async (deployment: Deployment, project: Proje
 		cpuLimit: project?.cpuLimit ?? null,
 		memoryLimitMb: project?.memoryLimitMb ?? null,
 		environmentVariables,
-		volumes: volumes.map((v) => ({
-			volumeName: v.dockerVolumeName ?? `vol-${v.id.slice(0, 12)}`,
-			mountPath: v.mountPath,
-		})),
+		volumes,
 	};
 
 	await createAgentJob({

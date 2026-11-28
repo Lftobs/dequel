@@ -43,14 +43,33 @@ const buildEnvVars = async (deployment: Deployment) => {
 	return envVars;
 };
 
-const buildVolumes = async (deployment: Deployment) => {
+const buildVolumes = async (deployment: Deployment, project: Project | null, server: Server) => {
 	const { listVolumes } = await getRepo();
 	const vols = await listVolumes(deployment.projectId ?? "");
-	if (vols.length === 0) return undefined;
-	return vols.map((v) => ({
-		volumeName: v.dockerVolumeName ?? `vol-${v.id.slice(0, 12)}`,
-		mountPath: v.mountPath,
-	}));
+	let volumes:
+		| {
+				hostPath?: string;
+				volumeName?: string;
+				mountPath: string;
+				readOnly?: boolean;
+		  }[]
+		| undefined;
+	if (vols.length > 0) {
+		volumes = vols.map((v) => ({
+			volumeName: v.dockerVolumeName ?? `vol-${v.id.slice(0, 12)}`,
+			mountPath: v.mountPath,
+		}));
+	}
+	const { resolveMountVolumes } = await import("../orchestrator/mounts");
+	const mountVolumes = await resolveMountVolumes({
+		projectId: project?.id ?? deployment.projectId ?? "",
+		environmentId: deployment.environmentId ?? undefined,
+		server,
+	});
+	if (mountVolumes.length > 0) {
+		volumes = [...(volumes ?? []), ...mountVolumes];
+	}
+	return volumes;
 };
 
 const deployFromImage = async (
@@ -63,7 +82,7 @@ const deployFromImage = async (
 	const { updateDeploymentStatus } = await getRepo();
 	const { deployContainer } = await getRuntime();
 	const envVars = await buildEnvVars(deployment);
-	const volumes = await buildVolumes(deployment);
+	const volumes = await buildVolumes(deployment, project, server);
 	const runtime = await deployContainer(
 		deployment.id,
 		imageTag,

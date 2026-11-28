@@ -21,7 +21,7 @@ export interface RuntimeOpts {
 	oldContainerName?: string;
 	oldDeploymentId?: string;
 	envVars?: Record<string, string>;
-	volumes?: { hostPath?: string; volumeName?: string; mountPath: string }[];
+	volumes?: { hostPath?: string; volumeName?: string; mountPath: string; readOnly?: boolean }[];
 	replicas?: number;
 	cpuLimit?: number | null;
 	memoryLimitMb?: number | null;
@@ -290,7 +290,7 @@ export const deployContainer = async (
 				await tryRun(dockerBin, ["volume", "create", vol.volumeName], opts.targetServer);
 				dockerArgs.push("-v", `${vol.volumeName}:${vol.mountPath}`);
 			} else if (vol.hostPath) {
-				dockerArgs.push("-v", `${vol.hostPath}:${vol.mountPath}`);
+				dockerArgs.push("-v", `${vol.hostPath}:${vol.mountPath}${vol.readOnly ? ":ro" : ""}`);
 			}
 		}
 	}

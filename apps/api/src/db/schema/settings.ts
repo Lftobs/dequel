@@ -33,6 +33,7 @@ export const smtpSettings = pgTable("smtp_settings", {
 export const platformSettings = pgTable("platform_settings", {
 	id: text().primaryKey(),
 	ingressServerId: text("ingress_server_id"),
+	bindMountAllowlist: text("bind_mount_allowlist").array().notNull().default([]),
 	updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

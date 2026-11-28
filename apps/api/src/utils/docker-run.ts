@@ -67,6 +67,34 @@ export function dockerExecStream(containerName: string, cmd: string[], server?: 
 	return child.stdout!;
 }
 
+export function dockerRunStream(args: string[], server?: Server | null): Readable {
+	const targetArgs = getDockerTargetArgs(server);
+	const fullArgs = targetArgs.length > 0 ? [...targetArgs, ...args] : args;
+	const isPosix = process.platform !== "win32";
+	const child = spawn("docker", fullArgs, {
+		detached: isPosix,
+		stdio: ["ignore", "pipe", "pipe"],
+	});
+
+	let terminationHandle: { cancel: () => void } | null = null;
+	const terminate = () => {
+		if (terminationHandle) return;
+		terminationHandle = terminateWithEscalation(child, 3000);
+	};
+
+	child.stderr?.on("data", () => {});
+	child.on("error", () => terminate());
+
+	child.stdout?.on("close", () => {
+		if (!child.killed) terminate();
+	});
+	child.stdout?.on("error", () => {
+		if (!child.killed) terminate();
+	});
+
+	return child.stdout!;
+}
+
 export async function dockerExec(
 	containerName: string,
 	cmd: string[],
@@ -92,7 +120,15 @@ export async function dockerExecWithStdin(
 ): Promise<ExecResult> {
 	const targetArgs = getDockerTargetArgs(server);
 	const args = ["exec", "-i", containerName, ...cmd];
-	const fullArgs = targetArgs.length > 0 ? [...targetArgs, ...args] : args;
+	return dockerSpawnWithStdin(targetArgs.length > 0 ? [...targetArgs, ...args] : args, input);
+}
+
+export async function dockerRunWithStdin(args: string[], input: Readable, server?: Server | null): Promise<ExecResult> {
+	const targetArgs = getDockerTargetArgs(server);
+	return dockerSpawnWithStdin(targetArgs.length > 0 ? [...targetArgs, ...args] : args, input);
+}
+
+const dockerSpawnWithStdin = (fullArgs: string[], input: Readable): Promise<ExecResult> => {
 	const isPosix = process.platform !== "win32";
 
 	return new Promise((resolve, reject) => {
@@ -126,7 +162,7 @@ export async function dockerExecWithStdin(
 			reject(err);
 		});
 	});
-}
+};
 
 export async function ensureContainerRemoved(name: string, server?: Server | null): Promise<void> {
 	try {

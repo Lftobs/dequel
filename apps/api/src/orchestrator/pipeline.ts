@@ -30,6 +30,7 @@ import { ensureComposeVariables } from "./compose-vars";
 import { summarizeDeploymentError } from "./deployment-errors";
 import { buildWithDockerfile } from "./dockerfile";
 import { logBus } from "./log-bus";
+import { resolveMountVolumes } from "./mounts";
 import { DeploymentQueue } from "./queue";
 import { buildWithRailpack, CancelledError } from "./railpack";
 import { ensureRegistryLogin, pullImage } from "./registry";
@@ -399,8 +400,10 @@ export class PipelineOrchestrator {
 
 			let volumes:
 				| {
-						volumeName: string;
+						hostPath?: string;
+						volumeName?: string;
 						mountPath: string;
+						readOnly?: boolean;
 				  }[]
 				| undefined;
 			if (deployment.projectId) {
@@ -410,7 +413,20 @@ export class PipelineOrchestrator {
 						volumeName: v.dockerVolumeName ?? `vol-${v.id.slice(0, 12)}`,
 						mountPath: v.mountPath,
 					}));
-					await emitLog(deploymentId, "deploy", `Mounting ${vols.length} persistent volumes`);
+				}
+				const mountVolumes = await resolveMountVolumes({
+					projectId: deployment.projectId,
+					environmentId: environmentId ?? undefined,
+					server: targetServer,
+					onLog: async (line) => {
+						await emitLog(deploymentId, "deploy", line);
+					},
+				});
+				if (mountVolumes.length > 0) {
+					volumes = [...(volumes ?? []), ...mountVolumes];
+				}
+				if (volumes?.length) {
+					await emitLog(deploymentId, "deploy", `Mounting ${volumes.length} persistent volume(s)`);
 				}
 			}
 
@@ -649,8 +665,10 @@ export class PipelineOrchestrator {
 
 			let volumes:
 				| {
-						volumeName: string;
+						hostPath?: string;
+						volumeName?: string;
 						mountPath: string;
+						readOnly?: boolean;
 				  }[]
 				| undefined;
 			const vols = await listVolumes(target.projectId);
@@ -659,6 +677,14 @@ export class PipelineOrchestrator {
 					volumeName: v.dockerVolumeName ?? `vol-${v.id.slice(0, 12)}`,
 					mountPath: v.mountPath,
 				}));
+			}
+			const mountVolumes = await resolveMountVolumes({
+				projectId: target.projectId,
+				environmentId: rollbackEnvironmentId ?? undefined,
+				server: projectServer,
+			});
+			if (mountVolumes.length > 0) {
+				volumes = [...(volumes ?? []), ...mountVolumes];
 			}
 
 			const runtime = await deployContainer(

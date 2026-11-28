@@ -57,6 +57,8 @@ const mockDb = {
 	}),
 	resolveDeploymentEnvironmentId: mock(() => Promise.resolve("env-prod-1")),
 	listVolumes: mock(() => Promise.resolve([])),
+	listMountsForDeploy: mock(() => Promise.resolve([])),
+	mountDockerVolumeName: mock((projectId: string, mountId: string) => `dq-${projectId}-${mountId}`),
 	listDeployments: mock(() => Promise.resolve([])),
 	listProjectEvents: mock(() => Promise.resolve([])),
 	listRoutesByDeployment: mock(() => Promise.resolve([])),

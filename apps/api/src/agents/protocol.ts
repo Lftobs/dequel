@@ -79,6 +79,7 @@ export type RemoteGitDeployPayload = {
 	cpuLimit?: number;
 	memoryLimitMb?: number;
 	environmentVariables: { key: string; value: string }[];
+	volumes?: { volumeName: string; mountPath: string }[];
 };
 
 export type RemoteDeployResult = {

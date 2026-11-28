@@ -1,10 +1,13 @@
 import {
 	appendLog,
 	createAgentJob,
+	getServerById,
 	listEnvironmentVariablesForDeploy,
+	recordDeploymentFailure,
 	updateDeploymentStatus,
 	upsertRoute,
 } from "../db/repo";
+import { agentMountVolumes } from "../orchestrator/mounts";
 import type { Deployment, Project } from "../types";
 import { routeNamesFor } from "../utils/routes";
 import { validateRemoteDeployment } from "./deployment-contract";
@@ -17,6 +20,17 @@ export const queueRemoteDeployment = async (deployment: Deployment, project: Pro
 	if (validationError) throw new Error(validationError);
 	if (!deployment.serverId || deployment.serverId === "local")
 		throw new Error("Remote deployment requires an agent server");
+	const server = await getServerById(deployment.serverId);
+	if (!server) throw new Error("Deployment server does not exist");
+	let volumes: { volumeName: string; mountPath: string }[] = [];
+	try {
+		volumes = await agentMountVolumes(project.id, deployment.environmentId ?? undefined, server);
+	} catch (error) {
+		const message = error instanceof Error ? error.message : String(error);
+		await recordDeploymentFailure({ deploymentId: deployment.id, reason: message, source: "agent" });
+		await appendLog(deployment.id, "system", message);
+		throw new Error(message);
+	}
 	const environmentVariables = await listEnvironmentVariablesForDeploy(
 		project.id,
 		deployment.environmentId ?? undefined,
@@ -32,6 +46,7 @@ export const queueRemoteDeployment = async (deployment: Deployment, project: Pro
 		cpuLimit: project.cpuLimit ?? undefined,
 		memoryLimitMb: project.memoryLimitMb ?? undefined,
 		environmentVariables,
+		volumes,
 	};
 	await createAgentJob({
 		deploymentId: deployment.id,

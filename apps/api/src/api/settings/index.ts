@@ -5,6 +5,7 @@ import {
 	getPlatformSettings,
 	getServerById,
 	getSmtpSettings,
+	setBindMountAllowlist,
 	setIngressServer,
 	upsertBackupStorageSettings,
 	upsertSmtpSettings,
@@ -12,6 +13,7 @@ import {
 import { buildSmtpTestEmail } from "../../monitoring/templates";
 import { failoverState } from "../../orchestrator/failover";
 import { rerenderAllIngressRoutes } from "../../orchestrator/ingress-sync";
+import { requireInstanceAdminUser } from "../../utils/access";
 import { fail, ok } from "../response";
 
 export const settingsRoutes = new Elysia({ prefix: "/settings" })
@@ -106,6 +108,34 @@ export const settingsRoutes = new Elysia({ prefix: "/settings" })
 	.get("/backup", async () => {
 		const config = await getBackupStorageSettings();
 		return ok(config);
+	})
+
+	.get("/bind-mounts", async ({ request, set }) => {
+		const user = requireInstanceAdminUser(request);
+		if ("status" in user) {
+			set.status = user.status;
+			return fail(user.message);
+		}
+		const { bindMountAllowlist } = await getPlatformSettings();
+		return ok({ allowlist: bindMountAllowlist });
+	})
+
+	.put("/bind-mounts", async ({ body, request, set }: any) => {
+		const user = requireInstanceAdminUser(request);
+		if ("status" in user) {
+			set.status = user.status;
+			return fail(user.message);
+		}
+		const raw = Array.isArray(body?.allowlist) ? body.allowlist : [];
+		const allowlist = raw.map((entry: unknown) => String(entry).trim()).filter(Boolean);
+		for (const prefix of allowlist) {
+			if (!prefix.startsWith("/") || prefix.split("/").includes("..")) {
+				set.status = 400;
+				return fail(`Allowlist entry ${prefix} must be an absolute path without .. segments`);
+			}
+		}
+		const { bindMountAllowlist: updated } = await setBindMountAllowlist(allowlist);
+		return ok({ allowlist: updated }, "Bind mount allowlist updated");
 	})
 
 	.put("/backup", async ({ body, set }: any) => {

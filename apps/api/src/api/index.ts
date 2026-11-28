@@ -14,6 +14,7 @@ import { envVarsRoutes } from "./env-vars";
 import { environmentsRoutes } from "./environments";
 import { githubRoutes } from "./github";
 import { healthRoutes } from "./health";
+import { mountsRoutes } from "./mounts";
 import { notificationsRoutes } from "./notifications";
 import { oauthProvidersRoutes } from "./oauth-providers";
 import { openApiRoutes } from "./openapi";
@@ -97,6 +98,7 @@ export const apiRoutes = new Elysia({
 	.use(sharedEnvVarsRoutes)
 	.use(sharedEnvLinksRoutes)
 	.use(tasksRoutes)
+	.use(mountsRoutes)
 	.use(sshKeysRoutes)
 	.use(volumesRoutes)
 	.use(databasesRoutes)

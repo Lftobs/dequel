@@ -166,6 +166,57 @@ export interface Volume {
 	managed?: boolean;
 }
 
+export type MountType = "volume" | "bind" | "file";
+
+export interface Mount {
+	id: string;
+	projectId: string;
+	environmentId: string | null;
+	environmentName: string | null;
+	environmentSlug: string | null;
+	type: MountType;
+	name: string;
+	hostPath: string | null;
+	content: string | null;
+	targetPath: string;
+	volumeName: string | null;
+	createdAt: string;
+	updatedAt: string;
+}
+
+export interface CreateMountPayload {
+	name: string;
+	type: MountType;
+	targetPath: string;
+	hostPath?: string | null;
+	content?: string | null;
+	environmentId?: string | null;
+}
+
+export interface UpdateMountPayload {
+	name?: string;
+	targetPath?: string;
+	hostPath?: string | null;
+	content?: string | null;
+	environmentId?: string | null;
+}
+
+export interface MountBackup {
+	id: string;
+	targetId: string;
+	targetType: string;
+	engine: string;
+	filename: string | null;
+	storageType: string;
+	storagePath: string | null;
+	sizeBytes: number | null;
+	isEncrypted: boolean;
+	error: string | null;
+	status: "pending" | "dumping" | "compressing" | "uploading" | "completed" | "failed";
+	createdAt: string;
+	completedAt: string | null;
+}
+
 export interface Database {
 	id: string;
 	projectId: string | null;

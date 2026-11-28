@@ -142,6 +142,16 @@ export {
 	upsertLlmKey,
 } from "./llm-keys";
 export {
+	createMount,
+	deleteMount,
+	getMountById,
+	listMounts,
+	listMountsForDeploy,
+	mountDockerVolumeName,
+	MountValidationError,
+	updateMount,
+} from "./mounts";
+export {
 	createNotificationChannel,
 	deleteNotificationChannel,
 	listNotificationChannels,
@@ -159,7 +169,7 @@ export {
 	updateOauthProvider,
 	upsertGithubProvider,
 } from "./oauth";
-export { getPlatformSettings, setIngressServer } from "./platform-settings";
+export { getPlatformSettings, setBindMountAllowlist, setIngressServer } from "./platform-settings";
 export type { ProjectCleanupInfo } from "./projects";
 export {
 	captureProjectGithubToken,

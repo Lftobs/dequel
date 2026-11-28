@@ -13,8 +13,8 @@ import { LogsTab } from "../components/project/logs/LogsTab";
 import { ObservabilityTab } from "../components/project/observability/ObservabilityTab";
 import { ScalingTab } from "../components/project/scaling/ScalingTab";
 import { ProjectSettingsTab } from "../components/project/settings/ProjectSettingsTab";
+import { StorageTab } from "../components/project/storage/StorageTab";
 import { TasksTab } from "../components/project/tasks/TasksTab";
-import { VolumesTab } from "../components/project/volumes/VolumesTab";
 import { Button } from "../components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
 import { useDeployments } from "../hooks/useDeployments";
@@ -33,7 +33,7 @@ export function ProjectDetail({ projectId }: { projectId: string }) {
 	const navigate = useNavigate();
 	const search = useSearch({ strict: false }) as ProjectSearch;
 	const rawTab = search.tab || "deployments";
-	const activeTab = rawTab === "compose" ? "settings" : rawTab;
+	const activeTab = rawTab === "compose" ? "settings" : rawTab === "volumes" ? "storage" : rawTab;
 	const tabsListRef = useRef<HTMLDivElement>(null);
 
 	const { data: accessData } = useQuery({
@@ -151,7 +151,7 @@ export function ProjectDetail({ projectId }: { projectId: string }) {
 				<TabsList ref={tabsListRef} className="mb-6">
 					<TabsTrigger value="deployments">Deployments</TabsTrigger>
 					<TabsTrigger value="env-vars">Env Vars</TabsTrigger>
-					<TabsTrigger value="volumes">Volumes</TabsTrigger>
+					<TabsTrigger value="storage">Storage</TabsTrigger>
 					<TabsTrigger value="domains">Domains</TabsTrigger>
 					<TabsTrigger value="scaling">Scaling</TabsTrigger>
 					<TabsTrigger value="tasks">Tasks</TabsTrigger>
@@ -168,8 +168,12 @@ export function ProjectDetail({ projectId }: { projectId: string }) {
 				<TabsContent value="env-vars">
 					<EnvVarsTab projectId={projectId} environment={selectedEnvironment} />
 				</TabsContent>
-				<TabsContent value="volumes">
-					<VolumesTab projectId={projectId} />
+				<TabsContent value="storage">
+					<StorageTab
+						projectId={projectId}
+						environments={environments}
+						defaultEnvironmentId={selectedEnvironment?.id ?? null}
+					/>
 				</TabsContent>
 				<TabsContent value="domains">
 					<DomainsTab projectId={projectId} environment={selectedEnvironment} />
