@@ -27,6 +27,7 @@ export * from "./auth";
 export * from "./databases";
 export * from "./environments";
 export * from "./http";
+export * from "./log-drains";
 export * from "./mounts";
 export * from "./oauth";
 export * from "./platform";

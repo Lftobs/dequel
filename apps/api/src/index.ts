@@ -13,6 +13,7 @@ import { markInterruptedDiagRuns } from "./db/repo/diag-runs";
 import { deployments, projects } from "./db/schema";
 import { alertEvaluator } from "./monitoring/evaluator";
 import { startFailureNotifier } from "./monitoring/failure-notifier";
+import { startLogDrainScheduler } from "./monitoring/log-drains";
 import { orchestrator } from "./orchestrator";
 import { startBuildCleanup } from "./orchestrator/cleanup";
 import { startFailoverMonitor } from "./orchestrator/failover";
@@ -58,6 +59,7 @@ const bootstrap = async () => {
 	startAbandonedJobCleanup();
 	startBackupScheduler();
 	startTaskScheduler();
+	startLogDrainScheduler();
 	setInterval(() => {
 		cleanupExpiredTokens().catch(() => {});
 	}, 60_000);

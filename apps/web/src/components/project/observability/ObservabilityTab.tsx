@@ -1,7 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import * as api from "../../../api/client";
 import { useDeployments } from "../../../hooks/useDeployments";
+import type { Environment } from "../../../types";
 import { Card, CardContent, CardHeader, CardTitle } from "../../ui/card";
+import { DrainsSection } from "../drains/DrainsSection";
 
 function _promValue(data: Awaited<ReturnType<typeof api.queryPrometheus>> | undefined): number | null {
 	const val = data?.data?.result?.[0]?.value?.[1];
@@ -172,9 +174,11 @@ function AreaChart({
 
 interface ObservabilityTabProps {
 	projectId: string;
+	environments: Environment[];
+	defaultEnvironmentId: string | null;
 }
 
-export function ObservabilityTab({ projectId }: ObservabilityTabProps) {
+export function ObservabilityTab({ projectId, environments, defaultEnvironmentId }: ObservabilityTabProps) {
 	const { data } = useDeployments(projectId);
 	const deployments = data?.items ?? [];
 	const latest = deployments.find((d) => d.status === "running") ?? deployments[0];
@@ -352,6 +356,10 @@ export function ObservabilityTab({ projectId }: ObservabilityTabProps) {
 					</div>
 				</div>
 			)}
+
+			<div className="pt-4 border-t border-[#1a1a1f]">
+				<DrainsSection projectId={projectId} environments={environments} defaultEnvironmentId={defaultEnvironmentId} />
+			</div>
 		</div>
 	);
 }

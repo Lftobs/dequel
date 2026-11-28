@@ -176,6 +176,13 @@
       "when": 1796175092407,
       "tag": "0049_wave2_mounts",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1796261492407,
+      "tag": "0050_wave2_log_drains",
+      "breakpoints": true
     }
   ]
 }

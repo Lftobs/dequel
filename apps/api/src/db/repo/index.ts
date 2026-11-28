@@ -132,6 +132,19 @@ export {
 	getGithubSession,
 	getGithubTokenFromCookie,
 } from "./github-sessions";
+export {
+	createLogDrain,
+	deleteLogDrain,
+	getLogDrainById,
+	getLogDrainSecret,
+	listEnabledLogDrains,
+	listLogDrainDeliveries,
+	listLogDrains,
+	LogDrainValidationError,
+	recordLogDrainDelivery,
+	updateLogDrain,
+	updateLogDrainCursor,
+} from "./log-drains";
 export type { LlmKeyInput, LlmKeyStatus, LlmProvider } from "./llm-keys";
 export {
 	deleteLlmKey,

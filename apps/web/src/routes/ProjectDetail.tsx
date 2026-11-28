@@ -192,7 +192,11 @@ export function ProjectDetail({ projectId }: { projectId: string }) {
 					<AlertsTab projectId={projectId} />
 				</TabsContent>
 				<TabsContent value="observability">
-					<ObservabilityTab projectId={projectId} />
+					<ObservabilityTab
+						projectId={projectId}
+						environments={environments}
+						defaultEnvironmentId={selectedEnvironment?.id ?? null}
+					/>
 				</TabsContent>
 				<TabsContent value="logs">
 					<LogsTab projectId={projectId} />

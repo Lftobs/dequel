@@ -35,6 +35,20 @@ export const readRuntimeLogs = async (deployment: DeploymentTarget): Promise<Run
 		}));
 };
 
+export const readRuntimeLogsSince = async (deployment: DeploymentTarget, since: string): Promise<RuntimeLogLine[]> => {
+	const server = await resolveServer(deployment);
+	const output = await dockerRun("docker", ["logs", "--since", since, containerNameFor(deployment)], server);
+	return output
+		.split("\n")
+		.filter(Boolean)
+		.map((line, i) => ({
+			sequence: i + 1,
+			message: line,
+			timestamp: new Date().toISOString(),
+			stage: "runtime" as const,
+		}));
+};
+
 export const runtimeLogFollowerArgs = async (deployment: DeploymentTarget): Promise<string[]> => {
 	const server = await resolveServer(deployment);
 	return [...getDockerTargetArgs(server), "logs", "--tail", "100", "--follow", containerNameFor(deployment)];

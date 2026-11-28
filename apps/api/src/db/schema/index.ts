@@ -6,6 +6,7 @@ export * from "./diagnostics";
 export * from "./env-vars";
 export * from "./environments";
 export * from "./identity";
+export * from "./log-drains";
 export * from "./mounts";
 export * from "./networking";
 export * from "./notifications";

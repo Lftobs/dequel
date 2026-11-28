@@ -4,6 +4,7 @@ export * from "./databases";
 export * from "./deployments";
 export * from "./environments";
 export * from "./identity";
+export * from "./log-drains";
 export * from "./mounts";
 export * from "./networking";
 export * from "./projects";
