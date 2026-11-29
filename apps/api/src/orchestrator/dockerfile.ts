@@ -12,6 +12,8 @@ export interface DockerfileBuildOpts {
 	dockerfilePath?: string | null;
 	target?: string | null;
 	buildArgs?: { key: string; value: string }[];
+	addHosts?: string[];
+	sourceCommit?: string | null;
 	sourceDir?: string | null;
 	server?: Server | null;
 	signal?: AbortSignal;
@@ -23,6 +25,8 @@ export interface DockerfileArgsOpts {
 	dockerfilePath?: string | null;
 	target?: string | null;
 	buildArgs?: { key: string; value: string }[];
+	addHosts?: string[];
+	sourceCommit?: string | null;
 	clearCache?: boolean;
 	targetArgs?: string[];
 }
@@ -33,6 +37,12 @@ export const buildDockerfileArgs = (opts: DockerfileArgsOpts): string[] => {
 	if (opts.target) args.push("--target", opts.target);
 	for (const arg of opts.buildArgs ?? []) {
 		args.push("--build-arg", `${arg.key}=${arg.value}`);
+	}
+	if (opts.sourceCommit) {
+		args.push("--build-arg", `SOURCE_COMMIT=${opts.sourceCommit}`);
+	}
+	for (const host of opts.addHosts ?? []) {
+		args.push("--add-host", host);
 	}
 	if (opts.clearCache) args.push("--no-cache");
 	args.push(".");
@@ -54,6 +64,8 @@ export const buildWithDockerfile = async (
 		dockerfilePath,
 		target: opts.target,
 		buildArgs: opts.buildArgs,
+		addHosts: opts.addHosts,
+		sourceCommit: opts.sourceCommit,
 		clearCache: opts.clearCache,
 		targetArgs: getDockerTargetArgs(opts.server),
 	});

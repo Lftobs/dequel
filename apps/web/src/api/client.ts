@@ -2,6 +2,7 @@ import type {
 	ActiveDiagRun,
 	Alert,
 	ApiKey,
+	BuildCachePolicy,
 	CreateProjectInput,
 	Deployment,
 	DeployTemplateMeta,
@@ -60,6 +61,10 @@ export const updateProject = (
 		gitSubmodules?: boolean;
 		gitLfs?: boolean;
 		watchPaths?: string[];
+		buildArgs?: Record<string, string>;
+		buildCachePolicy?: BuildCachePolicy;
+		addHosts?: string[];
+		customRunOptions?: string[];
 		dockerfilePath?: string | null;
 		dockerTarget?: string | null;
 		imageRef?: string | null;

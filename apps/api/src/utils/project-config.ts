@@ -1,4 +1,5 @@
-import type { GitCloneMode, HealthCheckConfig, ImagePullPolicy, RestartPolicy } from "../types";
+import { isIP } from "node:net";
+import type { BuildCachePolicy, GitCloneMode, HealthCheckConfig, ImagePullPolicy, RestartPolicy } from "../types";
 
 export const BUILD_TYPES = new Set(["railpack", "compose", "dockerfile"]);
 export const SOURCE_TYPES = new Set(["git", "upload", "image"]);
@@ -7,8 +8,130 @@ export const GIT_CLONE_MODES = new Set<GitCloneMode>(["shallow", "full"]);
 export const IMAGE_PULL_POLICIES = new Set<ImagePullPolicy>(["always", "if-not-present", "never"]);
 export const RESTART_POLICIES = new Set<RestartPolicy>(["no", "always", "unless-stopped", "on-failure"]);
 export const HEALTH_CHECK_TYPES = new Set(["none", "http", "tcp", "command"]);
+export const BUILD_CACHE_POLICIES = new Set<BuildCachePolicy>(["default", "no-cache"]);
 
 const IMAGE_REF_RE = /^[a-zA-Z0-9][a-zA-Z0-9._/:@-]*$/;
+const BUILD_ARG_KEY_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
+const HOSTNAME_RE = /^(?=.{1,253}$)[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?)*$/;
+
+const DENIED_RUN_FLAGS: Record<string, string> = {
+	"-v": "volume mounts are managed by the platform",
+	"--volume": "volume mounts are managed by the platform",
+	"--mount": "volume mounts are managed by the platform",
+	"-p": "port publishing is managed by the platform",
+	"--publish": "port publishing is managed by the platform",
+	"--publish-all": "port publishing is managed by the platform",
+	"--net": "the container network is managed by the platform",
+	"--network": "the container network is managed by the platform",
+	"--restart": "the restart policy is managed by the platform",
+	"--name": "container naming is managed by the platform",
+	"--hostname": "container naming is managed by the platform",
+	"--pid": "container namespaces are managed by the platform",
+	"--ipc": "container namespaces are managed by the platform",
+	"-u": "the container user is managed by the image",
+	"--user": "the container user is managed by the image",
+	"--privileged": "privileged mode is not allowed",
+};
+
+const ALLOWED_RUN_FLAGS = new Set([
+	"--memory",
+	"--memory-reservation",
+	"--memory-swap",
+	"--memory-swappiness",
+	"--cpus",
+	"--cpu-shares",
+	"--cpu-period",
+	"--cpu-quota",
+	"--cpuset-cpus",
+	"--cpuset-mems",
+	"--label",
+	"--env-file",
+	"--ulimit",
+	"--shm-size",
+	"--workdir",
+	"-l",
+	"-w",
+]);
+
+const flagName = (token: string) => (token.startsWith("--") ? token.split("=", 1)[0] : token);
+
+export const validateBuildArgs = (value: unknown): { value?: Record<string, string>; error?: string } => {
+	if (value === undefined || value === null) return {};
+	if (typeof value !== "object" || Array.isArray(value)) return { error: "buildArgs must be an object" };
+	const input = value as Record<string, unknown>;
+	const keys = Object.keys(input);
+	if (keys.length > 50) return { error: "buildArgs accepts at most 50 entries" };
+	const output: Record<string, string> = {};
+	for (const key of keys) {
+		if (!BUILD_ARG_KEY_RE.test(key)) {
+			return { error: `buildArgs key ${JSON.stringify(key)} must match [A-Za-z_][A-Za-z0-9_]*` };
+		}
+		const raw = input[key];
+		if (typeof raw !== "string" && typeof raw !== "number" && typeof raw !== "boolean") {
+			return { error: `buildArgs value for ${key} must be a string` };
+		}
+		const stringValue = String(raw);
+		if (stringValue.length > 4096) {
+			return { error: "buildArgs values must be at most 4096 characters" };
+		}
+		output[key] = stringValue;
+	}
+	return { value: output };
+};
+
+export const validateAddHosts = (value: unknown): { value?: string[]; error?: string } => {
+	if (value === undefined || value === null) return {};
+	if (!Array.isArray(value)) return { error: "addHosts must be an array" };
+	const entries: string[] = [];
+	const seen = new Set<string>();
+	for (const raw of value) {
+		const entry = String(raw).trim();
+		if (!entry) continue;
+		const separator = entry.indexOf(":");
+		if (separator <= 0) {
+			return { error: `addHosts entry ${JSON.stringify(entry)} must be formatted as host:ip` };
+		}
+		const host = entry.slice(0, separator);
+		const ip = entry.slice(separator + 1);
+		if (!HOSTNAME_RE.test(host)) {
+			return { error: `addHosts entry ${JSON.stringify(entry)} has an invalid hostname` };
+		}
+		const unbracketed = ip.startsWith("[") && ip.endsWith("]") ? ip.slice(1, -1) : ip;
+		if (unbracketed !== "host-gateway" && !isIP(unbracketed)) {
+			return { error: `addHosts entry ${JSON.stringify(entry)} must map to an IPv4 or IPv6 address` };
+		}
+		const dedupeKey = `${host.toLowerCase()}:${unbracketed.toLowerCase()}`;
+		if (seen.has(dedupeKey)) continue;
+		seen.add(dedupeKey);
+		entries.push(entry);
+	}
+	if (entries.length > 10) return { error: "addHosts accepts at most 10 entries" };
+	return { value: entries };
+};
+
+export const validateCustomRunOptions = (value: unknown): { value?: string[]; error?: string } => {
+	if (value === undefined || value === null) return {};
+	if (!Array.isArray(value)) return { error: "customRunOptions must be an array" };
+	const options: string[] = [];
+	for (const raw of value) {
+		const token = String(raw).trim();
+		if (!token) continue;
+		if (token.length > 256) return { error: "customRunOptions entries must be at most 256 characters" };
+		if (token.startsWith("-")) {
+			const name = flagName(token);
+			const denied = DENIED_RUN_FLAGS[name];
+			if (denied) {
+				return { error: `customRunOptions flag ${name} is not allowed: ${denied}` };
+			}
+			if (!ALLOWED_RUN_FLAGS.has(name)) {
+				return { error: `customRunOptions flag ${name} is not supported` };
+			}
+		}
+		options.push(token);
+	}
+	if (options.length > 20) return { error: "customRunOptions accepts at most 20 entries" };
+	return { value: options };
+};
 
 export const normalizeTags = (value: unknown): string[] => {
 	if (!Array.isArray(value)) return [];
@@ -71,7 +194,16 @@ export const validateHealthCheck = (value: unknown): { value?: HealthCheckConfig
 export const validateProjectConfig = (
 	body: any,
 	options: { partial?: boolean } = {},
-): { error?: string; healthCheck?: HealthCheckConfig | null; tags?: string[]; watchPaths?: string[] } => {
+): {
+	error?: string;
+	healthCheck?: HealthCheckConfig | null;
+	tags?: string[];
+	watchPaths?: string[];
+	buildArgs?: Record<string, string>;
+	buildCachePolicy?: BuildCachePolicy;
+	addHosts?: string[];
+	customRunOptions?: string[];
+} => {
 	if (body?.buildType !== undefined && !BUILD_TYPES.has(String(body.buildType))) {
 		return { error: "buildType must be railpack, compose, or dockerfile" };
 	}
@@ -123,10 +255,19 @@ export const validateProjectConfig = (
 	if (body?.tags !== undefined && !Array.isArray(body.tags)) {
 		return { error: "tags must be an array" };
 	}
+	if (body?.buildCachePolicy !== undefined && !BUILD_CACHE_POLICIES.has(String(body.buildCachePolicy))) {
+		return { error: "buildCachePolicy must be default or no-cache" };
+	}
 	const watch = validateWatchPaths(body?.watchPaths);
 	if (watch.error) return { error: watch.error };
 	const health = validateHealthCheck(body?.healthCheck);
 	if (health.error) return { error: health.error };
+	const buildArgs = validateBuildArgs(body?.buildArgs);
+	if (buildArgs.error) return { error: buildArgs.error };
+	const addHosts = validateAddHosts(body?.addHosts);
+	if (addHosts.error) return { error: addHosts.error };
+	const customRunOptions = validateCustomRunOptions(body?.customRunOptions);
+	if (customRunOptions.error) return { error: customRunOptions.error };
 	if (!options.partial) {
 		const sourceType = String(body?.sourceType ?? "git");
 		if (sourceType === "image" && !String(body?.imageRef ?? "").trim()) {
@@ -140,5 +281,10 @@ export const validateProjectConfig = (
 		healthCheck: health.value,
 		tags: body?.tags !== undefined ? normalizeTags(body.tags) : undefined,
 		watchPaths: watch.value,
+		buildArgs: buildArgs.value,
+		buildCachePolicy:
+			body?.buildCachePolicy !== undefined ? (String(body.buildCachePolicy) as BuildCachePolicy) : undefined,
+		addHosts: addHosts.value,
+		customRunOptions: customRunOptions.value,
 	};
 };

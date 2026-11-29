@@ -6,6 +6,7 @@ import { DEQUEL_MANAGED_LABEL } from "../utils/dequel-labels";
 import { dockerBin } from "../utils/docker-bin";
 import { dockerRun, dockerRunTry } from "../utils/docker-run";
 import { syncRemoteCaddyRoute } from "../utils/ssh";
+import { buildHealthCheckArgs, buildRestartArgs, waitForHealthyContainer } from "./health";
 
 const slugify = (s: string) =>
 	s
@@ -32,8 +33,60 @@ export interface RuntimeOpts {
 	stopGracePeriodSeconds?: number | null;
 	maintenanceEnabled?: boolean;
 	maintenanceMessage?: string | null;
+	customRunOptions?: string[];
 	targetServer?: Server | null;
 }
+
+export interface ContainerRunArgsOpts {
+	containerName: string;
+	imageTag: string;
+	appPort: number;
+	envVars?: Record<string, string>;
+	volumes?: { hostPath?: string; volumeName?: string; mountPath: string; readOnly?: boolean }[];
+	cpuLimit?: number | null;
+	memoryLimitMb?: number | null;
+	healthCheck?: HealthCheckConfig | null;
+	restartPolicy?: string | null;
+	restartMaxRetries?: number | null;
+	stopGracePeriodSeconds?: number | null;
+	customRunOptions?: string[];
+}
+
+export const buildContainerRunArgs = (opts: ContainerRunArgsOpts): string[] => {
+	const args = [
+		"run",
+		"-d",
+		"--name",
+		opts.containerName,
+		"--network",
+		config.dockerNetwork,
+		"-l",
+		DEQUEL_MANAGED_LABEL,
+		"-e",
+		`PORT=${opts.appPort}`,
+		...buildRestartArgs(opts.restartPolicy, opts.restartMaxRetries, opts.stopGracePeriodSeconds),
+		...buildHealthCheckArgs(opts.healthCheck, opts.appPort),
+	];
+	if (opts.cpuLimit && opts.cpuLimit > 0) {
+		args.push("--cpus", String(opts.cpuLimit));
+	}
+	if (opts.memoryLimitMb && opts.memoryLimitMb > 0) {
+		args.push("--memory", `${Math.round(opts.memoryLimitMb)}m`);
+	}
+	for (const [key, value] of Object.entries(opts.envVars ?? {})) {
+		args.push("-e", `${key}=${value}`);
+	}
+	for (const vol of opts.volumes ?? []) {
+		if (vol.volumeName) {
+			args.push("-v", `${vol.volumeName}:${vol.mountPath}`);
+		} else if (vol.hostPath) {
+			args.push("-v", `${vol.hostPath}:${vol.mountPath}${vol.readOnly ? ":ro" : ""}`);
+		}
+	}
+	args.push(...(opts.customRunOptions ?? []));
+	args.push(opts.imageTag);
+	return args;
+};
 
 export const run = dockerRun;
 
@@ -252,56 +305,33 @@ export const deployContainer = async (
 	await onLog(`Starting container ${containerName} from image ${imageTag}`);
 
 	const appPort = opts.appPort ?? config.appInternalPort;
-	const { buildHealthCheckArgs, buildRestartArgs, waitForHealthyContainer } = await import("./health");
-	const dockerArgs = [
-		"run",
-		"-d",
-		"--name",
-		containerName,
-		"--network",
-		config.dockerNetwork,
-		"-l",
-		DEQUEL_MANAGED_LABEL,
-		"-e",
-		`PORT=${appPort}`,
-		...buildRestartArgs(opts.restartPolicy, opts.restartMaxRetries, opts.stopGracePeriodSeconds),
-		...buildHealthCheckArgs(opts.healthCheck, appPort),
-	];
 
-	if (opts.cpuLimit && opts.cpuLimit > 0) {
-		dockerArgs.push("--cpus", String(opts.cpuLimit));
-	}
-	if (opts.memoryLimitMb && opts.memoryLimitMb > 0) {
-		dockerArgs.push("--memory", `${Math.round(opts.memoryLimitMb)}m`);
-	}
-
-	// Add env vars
-	if (opts.envVars) {
-		for (const [key, value] of Object.entries(opts.envVars)) {
-			dockerArgs.push("-e", `${key}=${value}`);
+	const volumes = opts.volumes?.length
+		? opts.volumes
+		: opts.projectId
+			? [{ volumeName: `vol-${opts.projectId.slice(0, 12)}`, mountPath: "/app/data" }]
+			: undefined;
+	for (const vol of volumes ?? []) {
+		if (vol.volumeName) {
+			await tryRun(dockerBin, ["volume", "create", vol.volumeName], opts.targetServer);
 		}
-	}
-
-	// Add volume mounts
-	if (opts.volumes) {
-		for (const vol of opts.volumes) {
-			// Check if the volume exists, create if not
-			if (vol.volumeName) {
-				await tryRun(dockerBin, ["volume", "create", vol.volumeName], opts.targetServer);
-				dockerArgs.push("-v", `${vol.volumeName}:${vol.mountPath}`);
-			} else if (vol.hostPath) {
-				dockerArgs.push("-v", `${vol.hostPath}:${vol.mountPath}${vol.readOnly ? ":ro" : ""}`);
-			}
-		}
-	}
-	if (!opts.volumes?.length && opts.projectId) {
-		const defaultVolume = `vol-${opts.projectId.slice(0, 12)}`;
-		await tryRun(dockerBin, ["volume", "create", defaultVolume], opts.targetServer);
-		dockerArgs.push("-v", `${defaultVolume}:/app/data`);
 	}
 
 	await tryRun(dockerBin, ["network", "create", config.dockerNetwork], opts.targetServer);
-	dockerArgs.push(imageTag);
+	const dockerArgs = buildContainerRunArgs({
+		containerName,
+		imageTag,
+		appPort,
+		envVars: opts.envVars,
+		volumes,
+		cpuLimit: opts.cpuLimit,
+		memoryLimitMb: opts.memoryLimitMb,
+		healthCheck: opts.healthCheck,
+		restartPolicy: opts.restartPolicy,
+		restartMaxRetries: opts.restartMaxRetries,
+		stopGracePeriodSeconds: opts.stopGracePeriodSeconds,
+		customRunOptions: opts.customRunOptions,
+	});
 
 	await run(dockerBin, dockerArgs, opts.targetServer);
 	await onLog(`Waiting for container ${containerName} to report running`);

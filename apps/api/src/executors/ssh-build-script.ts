@@ -139,6 +139,7 @@ export const buildRemoteDeployScript = (input: SshBuildScriptInput): string => {
 		"  --env PNPM_CONFIG_TRUST_LOCKFILE=true --env NPM_CONFIG_MAXSOCKETS=4 \\",
 		"  --env PNPM_CONFIG_NETWORK_CONCURRENCY=4 --env PNPM_CONFIG_CHILD_CONCURRENCY=4 \\",
 		"  --env PNPM_CONFIG_FETCH_RETRIES=10 \\",
+		'  --env SOURCE_COMMIT="$SHA" \\',
 		...(envFlags ? [`  ${envFlags} \\`] : []),
 		"  .",
 		"",

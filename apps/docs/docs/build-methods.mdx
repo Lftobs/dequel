@@ -28,13 +28,35 @@ any stack Railpack misdetects.
 - **Build target** — an optional `--target` for multi-stage builds.
 - **Build context** — the project's root directory, so paths inside the
   Dockerfile are relative to it.
-- **Build args** — every build-scoped env var is passed as
-  `--build-arg KEY=VALUE`.
-- **Cache** — the Deployments tab's cache-clear option rebuilds with
-  `--no-cache`.
+- **Build args** — build-scoped env vars plus the project's own build
+  arguments (Settings → Build Strategy → Build Controls) are passed as
+  `--build-arg KEY=VALUE`. Keys match `[A-Za-z_][A-Za-z0-9_]*`, values
+  are capped at 4096 characters, and up to 50 arguments are allowed.
+- **SOURCE_COMMIT** — every build receives the deployed commit sha as a
+  `SOURCE_COMMIT` build arg (Railpack builds receive it as a build env
+  var instead).
+- **Extra hosts** — up to ten `host:ip` entries passed as `--add-host`,
+  with IPv4, IPv6, and `host-gateway` literals accepted.
+- **Cache policy** — `default` keeps the layer cache; `no-cache` adds
+  `--no-cache` to every build. The Deployments tab's per-deploy
+  cache-clear toggle composes the same flag on top.
 
 Builds run on the deployment server against its Docker engine, with the
 same timeout as Railpack builds (`DOCKERFILE_BUILD_TIMEOUT_MS`).
+
+Railpack builds ignore build args and extra hosts but honor the cache
+policy through the same no-cache path.
+
+## Custom run options
+
+Settings → Build Strategy → Build Controls also accepts up to twenty raw
+`docker run` option tokens appended after the platform's own flags at
+container start — memory, cpu, label, env-file, ulimit, shm-size, and
+workdir entries are allowed. Anything that would break the platform
+contract is rejected with a clear error: volumes and mounts (`-v`,
+`--mount`), network (`--net`, `--network`), ports (`-p`), restart
+policy, naming and namespaces (`--name`, `--hostname`, `--pid`, `--ipc`),
+the container user, and `--privileged`, plus every unknown `--flag`.
 
 ## Docker Compose
 

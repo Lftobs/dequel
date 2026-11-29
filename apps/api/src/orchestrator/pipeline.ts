@@ -224,6 +224,7 @@ export class PipelineOrchestrator {
 		let projectName: string | undefined;
 		let project: import("../../types").Project | null = null;
 		let deployed = false;
+		let resolvedCommitSha: string | null = deployment.commitSha ?? null;
 
 		try {
 			await emitLog(deploymentId, "system", "Deployment enqueued");
@@ -290,6 +291,7 @@ export class PipelineOrchestrator {
 					);
 					const sha = await getHeadSha(workspacePath);
 					if (sha) {
+						resolvedCommitSha = sha;
 						await updateDeploymentCommitSha(deploymentId, sha);
 						await emitLog(deploymentId, "build", `Commit: ${sha.slice(0, 7)}`);
 					}
@@ -328,6 +330,10 @@ export class PipelineOrchestrator {
 					);
 				} else if (project?.buildType === "dockerfile") {
 					const buildRows = envVarRows.filter((v) => v.scope !== "runtime");
+					const projectBuildArgs = Object.entries(project.buildArgs ?? {}).map(([key, value]) => ({
+						key,
+						value,
+					}));
 					await buildWithDockerfile(
 						workspacePath,
 						imageTag,
@@ -337,11 +343,13 @@ export class PipelineOrchestrator {
 						{
 							dockerfilePath: project.dockerfilePath,
 							target: project.dockerTarget,
-							buildArgs: buildRows.map((v) => ({ key: v.key, value: v.value })),
+							buildArgs: [...buildRows.map((v) => ({ key: v.key, value: v.value })), ...projectBuildArgs],
+							addHosts: project.addHosts,
+							sourceCommit: resolvedCommitSha,
 							sourceDir: project.sourceDir,
 							server: targetServer,
 							signal: controller.signal,
-							clearCache: deployment.clearCache,
+							clearCache: deployment.clearCache || project.buildCachePolicy === "no-cache",
 						},
 					);
 				} else {
@@ -361,8 +369,9 @@ export class PipelineOrchestrator {
 							outputDir: project?.outputDir,
 							startCommand: project?.startCommand,
 							environmentVariables: buildRows,
+							sourceCommit: resolvedCommitSha,
 							signal: controller.signal,
-							clearCache: deployment.clearCache,
+							clearCache: deployment.clearCache || project?.buildCachePolicy === "no-cache",
 							server: targetServer,
 						},
 					);
@@ -523,6 +532,7 @@ export class PipelineOrchestrator {
 						stopGracePeriodSeconds: project?.stopGracePeriodSeconds,
 						maintenanceEnabled: project?.maintenanceEnabled,
 						maintenanceMessage: project?.maintenanceMessage,
+						customRunOptions: project?.customRunOptions,
 						targetServer,
 					},
 				);
@@ -713,6 +723,7 @@ export class PipelineOrchestrator {
 					restartPolicy: proj?.restartPolicy,
 					restartMaxRetries: proj?.restartMaxRetries,
 					stopGracePeriodSeconds: proj?.stopGracePeriodSeconds,
+					customRunOptions: proj?.customRunOptions,
 					targetServer: projectServer,
 				},
 			);

@@ -25,6 +25,7 @@ export type GitProvider = "github" | "gitlab" | "bitbucket" | "gitea" | "generic
 export type GitCloneMode = "shallow" | "full";
 export type ImagePullPolicy = "always" | "if-not-present" | "never";
 export type RestartPolicy = "no" | "always" | "unless-stopped" | "on-failure";
+export type BuildCachePolicy = "default" | "no-cache";
 export type HealthCheckType = "none" | "http" | "tcp" | "command";
 export type DomainTlsMode = "auto" | "custom" | "dns";
 export type NotificationEvent =
@@ -75,6 +76,10 @@ export interface Project {
 	gitSubmodules: boolean;
 	gitLfs: boolean;
 	watchPaths: string[];
+	buildArgs: Record<string, string>;
+	buildCachePolicy: BuildCachePolicy;
+	addHosts: string[];
+	customRunOptions: string[];
 	dockerfilePath: string | null;
 	dockerTarget: string | null;
 	imageRef: string | null;
@@ -125,6 +130,10 @@ export interface CreateProjectInput {
 	gitSubmodules?: boolean;
 	gitLfs?: boolean;
 	watchPaths?: string[];
+	buildArgs?: Record<string, string>;
+	buildCachePolicy?: BuildCachePolicy;
+	addHosts?: string[];
+	customRunOptions?: string[];
 	dockerfilePath?: string | null;
 	dockerTarget?: string | null;
 	imageRef?: string | null;

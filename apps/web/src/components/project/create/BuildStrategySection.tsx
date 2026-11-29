@@ -12,6 +12,12 @@ export interface ComposeServiceRow {
 	subdomain: string;
 }
 
+export interface BuildArgRow {
+	id: string;
+	key: string;
+	value: string;
+}
+
 interface BuildStrategySectionProps {
 	buildType: "railpack" | "dockerfile" | "compose";
 	setBuildType: (v: "railpack" | "dockerfile" | "compose") => void;
@@ -39,6 +45,10 @@ interface BuildStrategySectionProps {
 	addComposeServiceRow: () => void;
 	removeComposeServiceRow: (id: string) => void;
 	updateComposeServiceRow: (id: string, field: "serviceName" | "port" | "subdomain", value: string) => void;
+	buildArgRows: BuildArgRow[];
+	addBuildArgRow: () => void;
+	removeBuildArgRow: (id: string) => void;
+	updateBuildArgRow: (id: string, field: "key" | "value", value: string) => void;
 }
 
 export function BuildStrategySection({
@@ -68,6 +78,10 @@ export function BuildStrategySection({
 	addComposeServiceRow,
 	removeComposeServiceRow,
 	updateComposeServiceRow,
+	buildArgRows,
+	addBuildArgRow,
+	removeBuildArgRow,
+	updateBuildArgRow,
 }: BuildStrategySectionProps) {
 	return (
 		<div className="space-y-6 bg-[#0d0d10] border border-[#1f1f26] p-5 sm:p-6 rounded-2xl shadow-lg">
@@ -180,6 +194,55 @@ export function BuildStrategySection({
 							placeholder="./"
 							className="bg-[#121215] border-[#22222a] text-zinc-100 h-9 rounded-xl font-mono text-xs"
 						/>
+					</div>
+					<div className="space-y-3 sm:col-span-2">
+						<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+							<div>
+								<h4 className="text-xs font-bold text-zinc-200">Build Arguments</h4>
+								<p className="text-[11px] text-zinc-400 mt-0.5">
+									Passed as --build-arg on every build. SOURCE_COMMIT is injected automatically.
+								</p>
+							</div>
+							<Button
+								type="button"
+								onClick={addBuildArgRow}
+								className="bg-[#1c1c24] hover:bg-[#262632] text-orange-400 text-xs border border-[#2e2e3c] w-full sm:w-auto"
+							>
+								<Plus className="h-3.5 w-3.5 mr-1" /> Add Argument
+							</Button>
+						</div>
+						<div className="space-y-2">
+							{buildArgRows.map((row) => (
+								<div key={row.id} className="grid grid-cols-1 sm:grid-cols-[1fr_1.5fr_auto] gap-2">
+									<Input
+										aria-label="Build argument key"
+										placeholder="KEY"
+										value={row.key}
+										onChange={(e) => updateBuildArgRow(row.id, "key", e.target.value)}
+										className="bg-[#121215] border-[#22222a] text-zinc-100 text-xs h-8 rounded-xl font-mono"
+									/>
+									<Input
+										aria-label="Build argument value"
+										placeholder="value"
+										value={row.value}
+										onChange={(e) => updateBuildArgRow(row.id, "value", e.target.value)}
+										className="bg-[#121215] border-[#22222a] text-zinc-100 text-xs h-8 rounded-xl font-mono"
+									/>
+									<button
+										type="button"
+										onClick={() => removeBuildArgRow(row.id)}
+										className="p-2 text-zinc-500 hover:text-red-400 shrink-0 justify-self-start sm:justify-self-center"
+									>
+										<Trash2 className="h-4 w-4" />
+									</button>
+								</div>
+							))}
+						</div>
+						{buildArgRows.length === 0 && (
+							<p className="text-[10px] text-zinc-500 leading-normal">
+								No build arguments set. Add one to pass custom build-time variables.
+							</p>
+						)}
 					</div>
 				</div>
 			)}

@@ -69,6 +69,13 @@ const mapProject = (row: typeof projects.$inferSelect): Project => {
 		gitSubmodules: Boolean(row.gitSubmodules),
 		gitLfs: Boolean(row.gitLfs),
 		watchPaths: Array.isArray(row.watchPaths) ? (row.watchPaths as string[]) : [],
+		buildArgs:
+			row.buildArgs && typeof row.buildArgs === "object" && !Array.isArray(row.buildArgs)
+				? (row.buildArgs as Record<string, string>)
+				: {},
+		buildCachePolicy: (row.buildCachePolicy ?? "default") as Project["buildCachePolicy"],
+		addHosts: Array.isArray(row.addHosts) ? (row.addHosts as string[]) : [],
+		customRunOptions: Array.isArray(row.customRunOptions) ? (row.customRunOptions as string[]) : [],
 		dockerfilePath: row.dockerfilePath ?? null,
 		dockerTarget: row.dockerTarget ?? null,
 		imageRef: row.imageRef ?? null,
@@ -136,6 +143,10 @@ export const createProject = async (input: CreateProjectInput): Promise<Project>
 			gitSubmodules: input.gitSubmodules ?? false,
 			gitLfs: input.gitLfs ?? false,
 			watchPaths: input.watchPaths ?? [],
+			buildArgs: input.buildArgs ?? {},
+			buildCachePolicy: input.buildCachePolicy ?? "default",
+			addHosts: input.addHosts ?? [],
+			customRunOptions: input.customRunOptions ?? [],
 			dockerfilePath: input.dockerfilePath ?? "Dockerfile",
 			dockerTarget: input.dockerTarget ?? null,
 			imageRef: input.imageRef ?? null,
@@ -300,6 +311,10 @@ export const updateProject = async (id: string, patch: Partial<CreateProjectInpu
 	if (patch.gitSubmodules !== undefined) updates.gitSubmodules = patch.gitSubmodules;
 	if (patch.gitLfs !== undefined) updates.gitLfs = patch.gitLfs;
 	if (patch.watchPaths !== undefined) updates.watchPaths = patch.watchPaths;
+	if (patch.buildArgs !== undefined) updates.buildArgs = patch.buildArgs;
+	if (patch.buildCachePolicy !== undefined) updates.buildCachePolicy = patch.buildCachePolicy;
+	if (patch.addHosts !== undefined) updates.addHosts = patch.addHosts;
+	if (patch.customRunOptions !== undefined) updates.customRunOptions = patch.customRunOptions;
 	if (patch.gitToken !== undefined) {
 		const token = encryptGitToken(patch.gitToken);
 		updates.gitTokenEncrypted = token.encrypted;

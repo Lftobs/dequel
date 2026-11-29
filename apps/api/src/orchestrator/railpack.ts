@@ -216,6 +216,44 @@ const ensureBuilder = async (dockerHost?: string): Promise<void> => {
 	}
 };
 
+const RAILPACK_DEFAULT_ENV = [
+	"CARGO_HTTP_MULTIPLEXING=false",
+	"CARGO_HTTP_TIMEOUT=120",
+	"CARGO_NET_GIT_FETCH_WITH_CLI=true",
+	"RUSTUP_AUTO_SELF_UPDATE=off",
+	"NPM_CONFIG_TIMEOUT=600000",
+	"NPM_CONFIG_AUDIT=false",
+	"NPM_CONFIG_FUND=false",
+	"PNPM_CONFIG_TRUST_LOCKFILE=true",
+	"NPM_CONFIG_MAXSOCKETS=4",
+	"PNPM_CONFIG_NETWORK_CONCURRENCY=4",
+	"PNPM_CONFIG_CHILD_CONCURRENCY=4",
+	"PNPM_CONFIG_FETCH_RETRIES=10",
+];
+
+export interface RailpackArgsOpts {
+	imageTag: string;
+	cacheKey: string;
+	environmentVariables?: { key: string; value: string }[];
+	sourceCommit?: string | null;
+	workspace: string;
+}
+
+export const buildRailpackArgs = (opts: RailpackArgsOpts): string[] => {
+	const args = ["build", "--name", opts.imageTag, "--progress", "plain", "--cache-key", opts.cacheKey];
+	for (const env of RAILPACK_DEFAULT_ENV) {
+		args.push("--env", env);
+	}
+	for (const env of opts.environmentVariables ?? []) {
+		args.push("--env", `${env.key}=${env.value}`);
+	}
+	if (opts.sourceCommit) {
+		args.push("--env", `SOURCE_COMMIT=${opts.sourceCommit}`);
+	}
+	args.push(opts.workspace);
+	return args;
+};
+
 export const buildWithRailpack = async (
 	workspace: string,
 	imageTag: string,
@@ -229,6 +267,7 @@ export const buildWithRailpack = async (
 		outputDir?: string | null;
 		startCommand?: string | null;
 		environmentVariables?: { key: string; value: string }[];
+		sourceCommit?: string | null;
 		signal?: AbortSignal;
 		clearCache?: boolean;
 		server?: Server | null;
@@ -266,47 +305,13 @@ export const buildWithRailpack = async (
 		opts?.outputDir ?? null,
 	);
 
-	const args = [
-		"build",
-		"--name",
+	const args = buildRailpackArgs({
 		imageTag,
-		"--progress",
-		"plain",
-		"--cache-key",
 		cacheKey,
-		"--env",
-		"CARGO_HTTP_MULTIPLEXING=false",
-		"--env",
-		"CARGO_HTTP_TIMEOUT=120",
-		"--env",
-		"CARGO_NET_GIT_FETCH_WITH_CLI=true",
-		"--env",
-		"RUSTUP_AUTO_SELF_UPDATE=off",
-		"--env",
-		"NPM_CONFIG_TIMEOUT=600000",
-		"--env",
-		"NPM_CONFIG_AUDIT=false",
-		"--env",
-		"NPM_CONFIG_FUND=false",
-		"--env",
-		"PNPM_CONFIG_TRUST_LOCKFILE=true",
-		"--env",
-		"NPM_CONFIG_MAXSOCKETS=4",
-		"--env",
-		"PNPM_CONFIG_NETWORK_CONCURRENCY=4",
-		"--env",
-		"PNPM_CONFIG_CHILD_CONCURRENCY=4",
-		"--env",
-		"PNPM_CONFIG_FETCH_RETRIES=10",
-	];
-
-	if (opts?.environmentVariables) {
-		for (const env of opts.environmentVariables) {
-			args.push("--env", `${env.key}=${env.value}`);
-		}
-	}
-
-	args.push(workspace);
+		environmentVariables: opts?.environmentVariables,
+		sourceCommit: opts?.sourceCommit,
+		workspace,
+	});
 
 	const build = await spawnAsync("railpack", args, {
 		env: {

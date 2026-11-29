@@ -3,6 +3,7 @@ import { Activity, AlertTriangle, FolderGit2, Layers, Megaphone, Sliders, Termin
 import { useProject } from "../../../hooks/useProjects";
 import { cn } from "../../../lib/utils";
 import { AutomationSettingsSection } from "./AutomationSettingsSection";
+import { BuildControlsSection } from "./BuildControlsSection";
 import { BuildSettingsSection } from "./BuildSettingsSection";
 import { ComposeSettingsSection } from "./ComposeSettingsSection";
 import { DeleteProjectCard } from "./DeleteProjectCard";
@@ -100,7 +101,12 @@ export function ProjectSettingsTab({ projectId }: ProjectSettingsTabProps) {
 				<div className="flex-1 w-full min-w-0">
 					{activeSection === "general" && <GeneralSettingsSection project={project} />}
 					{activeSection === "git" && <GitSettingsSection project={project} />}
-					{activeSection === "build" && <BuildSettingsSection project={project} />}
+					{activeSection === "build" && (
+						<>
+							<BuildSettingsSection project={project} />
+							<BuildControlsSection project={project} />
+						</>
+					)}
 					{activeSection === "deploy" && <DeploySettingsSection project={project} />}
 					{activeSection === "automation" && <AutomationSettingsSection project={project} />}
 					{activeSection === "compose" && isCompose && <ComposeSettingsSection project={project} />}

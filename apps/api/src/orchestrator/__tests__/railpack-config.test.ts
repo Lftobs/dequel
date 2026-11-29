@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { buildRailpackArgs } from "../railpack";
 import { generateDynamicRailpackJson } from "../railpack-config-utils";
 
 const setupWorkspace = () => {
@@ -193,5 +194,42 @@ describe("generateDynamicRailpackJson static subdirectory detection", () => {
 				cleanup();
 			}
 		});
+	});
+});
+
+describe("buildRailpackArgs", () => {
+	test("injects SOURCE_COMMIT as an env after project variables when the sha is known", () => {
+		const args = buildRailpackArgs({
+			imageTag: "app:abc",
+			cacheKey: "app",
+			environmentVariables: [{ key: "NODE_ENV", value: "production" }],
+			sourceCommit: "9f83c1a2b7c4d5e6f8a9b0c1d2e3f4a5b6c7d8e9",
+			workspace: "/workspace/dep",
+		});
+		const joined = args.join(" ");
+		expect(joined).toContain("--env NODE_ENV=production");
+		expect(joined).toContain("--env SOURCE_COMMIT=9f83c1a2b7c4d5e6f8a9b0c1d2e3f4a5b6c7d8e9");
+		expect(args.indexOf("SOURCE_COMMIT=9f83c1a2b7c4d5e6f8a9b0c1d2e3f4a5b6c7d8e9")).toBeGreaterThan(
+			args.indexOf("NODE_ENV=production"),
+		);
+		expect(args.at(-1)).toBe("/workspace/dep");
+	});
+
+	test("omits SOURCE_COMMIT when no commit sha is known", () => {
+		const args = buildRailpackArgs({
+			imageTag: "app:abc",
+			cacheKey: "app",
+			sourceCommit: null,
+			workspace: "/workspace/dep",
+		});
+		expect(args.join(" ")).not.toContain("SOURCE_COMMIT");
+		expect(args.at(-1)).toBe("/workspace/dep");
+	});
+
+	test("keeps the default command byte-identical without extra inputs", () => {
+		const args = buildRailpackArgs({ imageTag: "app:abc", cacheKey: "app", workspace: "/workspace/dep" });
+		expect(args.slice(0, 7)).toEqual(["build", "--name", "app:abc", "--progress", "plain", "--cache-key", "app"]);
+		expect(args).toHaveLength(32);
+		expect(args.at(-1)).toBe("/workspace/dep");
 	});
 });

@@ -100,6 +100,7 @@ const deployFromImage = async (
 			cpuLimit: project?.cpuLimit,
 			memoryLimitMb: project?.memoryLimitMb,
 			appPort: project?.port,
+			customRunOptions: project?.customRunOptions,
 			targetServer: server,
 		},
 	);
@@ -367,7 +368,7 @@ export const sshExecutor: DeploymentExecutor = {
 			branch: deployment.branch,
 			commitSha: deployment.commitSha,
 			imageTag,
-			clearCache: deployment.clearCache ?? false,
+			clearCache: deployment.clearCache || project.buildCachePolicy === "no-cache",
 			environmentVariables: envVars,
 			sourceDir: project.sourceDir,
 			projectType: project.projectType,

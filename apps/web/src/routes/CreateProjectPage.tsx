@@ -5,7 +5,11 @@ import { useEffect, useState } from "react";
 import * as api from "../api/client";
 import { getGithubIntegration } from "../api/client";
 import { ApiError } from "../api/http";
-import { BuildStrategySection, type ComposeServiceRow } from "../components/project/create/BuildStrategySection";
+import {
+	BuildStrategySection,
+	type BuildArgRow,
+	type ComposeServiceRow,
+} from "../components/project/create/BuildStrategySection";
 import { CreationStatusOverlay } from "../components/project/create/CreationStatusOverlay";
 import { DeploymentSummaryCard } from "../components/project/create/DeploymentSummaryCard";
 import { DeploymentTargetSection, getDeploymentTargets } from "../components/project/create/DeploymentTargetSection";
@@ -72,6 +76,21 @@ export function CreateProjectPage() {
 	const [composeServicesList, setComposeServicesList] = useState<ComposeServiceRow[]>([
 		{ id: "1", serviceName: "", port: "", subdomain: "" },
 	]);
+
+	// Dockerfile Build Arguments
+	const [buildArgRows, setBuildArgRows] = useState<BuildArgRow[]>([]);
+
+	const addBuildArgRow = () => {
+		setBuildArgRows((prev) => [...prev, { id: String(Date.now()), key: "", value: "" }]);
+	};
+
+	const removeBuildArgRow = (id: string) => {
+		setBuildArgRows((prev) => prev.filter((item) => item.id !== id));
+	};
+
+	const updateBuildArgRow = (id: string, field: "key" | "value", value: string) => {
+		setBuildArgRows((prev) => prev.map((item) => (item.id === id ? { ...item, [field]: value } : item)));
+	};
 
 	const addComposeServiceRow = () => {
 		setComposeServicesList((prev) => [...prev, { id: String(Date.now()), serviceName: "", port: "", subdomain: "" }]);
@@ -223,6 +242,10 @@ export function CreateProjectPage() {
 				watchPaths: sourceType === "git" ? watchPaths : undefined,
 				dockerfilePath: buildType === "dockerfile" ? dockerfilePath.trim() || undefined : undefined,
 				dockerTarget: buildType === "dockerfile" ? dockerTarget.trim() || undefined : undefined,
+				buildArgs:
+					buildType === "dockerfile" && sourceType !== "image"
+						? Object.fromEntries(buildArgRows.filter((row) => row.key.trim()).map((row) => [row.key.trim(), row.value]))
+						: undefined,
 				imageRef: sourceType === "image" ? imageRef.trim() : undefined,
 				imagePullPolicy: sourceType === "image" ? imagePullPolicy : undefined,
 				registryId: registryId || undefined,
@@ -423,6 +446,10 @@ export function CreateProjectPage() {
 								addComposeServiceRow={addComposeServiceRow}
 								removeComposeServiceRow={removeComposeServiceRow}
 								updateComposeServiceRow={updateComposeServiceRow}
+								buildArgRows={buildArgRows}
+								addBuildArgRow={addBuildArgRow}
+								removeBuildArgRow={removeBuildArgRow}
+								updateBuildArgRow={updateBuildArgRow}
 							/>
 						)}
 
