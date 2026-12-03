@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { remoteScriptFailure, summarizeDeploymentError } from "../orchestrator/deployment-errors";
+import { parseComposeServiceEnv } from "../orchestrator/compose-env";
+import { verifyExternalNetworks } from "../orchestrator/compose-networks";
 import type { Deployment, Project, Server } from "../types";
 import { config } from "../utils/config";
 import { CANCELLED_FAILURE_REASON } from "../utils/failure-outcome";
@@ -118,9 +120,24 @@ const deployComposeRemote = async (deployment: Deployment, project: Project, ser
 	await updateDeploymentStatus(deployment.id, "building", { failureReason: null });
 	await emitLog(deployment.id, "system", `Deploying compose stack on server ${server.name} over SSH`);
 
-	const envVars = await listEnvironmentVariablesForDeploy(project.id, deployment.environmentId ?? undefined);
+	const rawMode = project.composeMode === "raw";
+	const composeNetworks = project.composeNetworks ?? [];
+	if (composeNetworks.length > 0) {
+		await verifyExternalNetworks(composeNetworks, server);
+	}
+
+	const envVars = rawMode
+		? []
+		: await listEnvironmentVariablesForDeploy(project.id, deployment.environmentId ?? undefined);
+	const serviceEnv = rawMode ? {} : parseComposeServiceEnv(project.composeServices);
 	const { resolveProjectGitUrl } = await import("../orchestrator/source");
 	const { seedComposeEnvVars } = await getRepo();
+
+	const all = await listDeployments(project.id);
+	const current = all.find((d) => d.status === "running" && d.id !== deployment.id);
+	const previousStacks = rawMode
+		? [...new Set([current?.containerName, current ? `deploy-${current.id}` : null].filter((n): n is string => !!n))]
+		: [];
 
 	const script = buildRemoteComposeScript({
 		deploymentId: deployment.id,
@@ -131,6 +148,10 @@ const deployComposeRemote = async (deployment: Deployment, project: Project, ser
 		projectName: project.name,
 		dockerNetwork: config.dockerNetwork,
 		environmentVariables: envVars,
+		serviceEnv,
+		composeMode: rawMode ? "raw" : "managed",
+		composeNetworks,
+		previousStacks,
 		sourceDir: project.sourceDir,
 	});
 
@@ -156,10 +177,28 @@ const deployComposeRemote = async (deployment: Deployment, project: Project, ser
 	if (!composeResult) throw new Error("Remote compose completed without a result marker");
 
 	await updateDeploymentStatus(deployment.id, "deploying");
-	await emitLog(deployment.id, "system", "Compose stack started — configuring routes");
 
-	const all = await listDeployments(project.id);
-	const current = all.find((d) => d.status === "running" && d.id !== deployment.id);
+	if (rawMode) {
+		await emitLog(deployment.id, "system", "Raw compose stack started; no domains are managed for raw stacks");
+		await updateDeploymentStatus(deployment.id, "running", {
+			containerName: composeResult.projectName,
+			liveUrl: null,
+		});
+		await emitLog(
+			deployment.id,
+			"system",
+			`Raw deployment is running on server ${server.name} (stack: ${composeResult.projectName})`,
+		);
+		if (current) {
+			await updateDeploymentStatus(current.id, "inactive", {
+				failureReason: `Superseded by deployment ${deployment.id.slice(0, 8)}`,
+			});
+			await emitLog(current.id, "system", `Marked inactive (superseded by ${deployment.id.slice(0, 8)})`);
+		}
+		return;
+	}
+
+	await emitLog(deployment.id, "system", "Compose stack started — configuring routes");
 
 	const slug = slugify(project.name);
 	const primaryServiceName = project.composeService || Object.keys(composeResult.containers)[0];

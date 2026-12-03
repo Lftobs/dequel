@@ -3,6 +3,7 @@ import type {
 	Alert,
 	ApiKey,
 	BuildCachePolicy,
+	ComposeMode,
 	CreateProjectInput,
 	Deployment,
 	DeployTemplateMeta,
@@ -97,6 +98,8 @@ export const getProjectCompose = (id: string) =>
 		composeService?: string | null;
 		composePort?: number | null;
 		composeServices?: any;
+		composeMode?: ComposeMode;
+		composeNetworks?: string[];
 	}>(`/projects/${id}/compose`);
 
 export const updateProjectCompose = (
@@ -106,6 +109,8 @@ export const updateProjectCompose = (
 		composeService?: string;
 		composePort?: number;
 		composeServices?: string;
+		composeMode?: ComposeMode;
+		composeNetworks?: string[];
 	},
 ) =>
 	apiFetch<{ project: Project; deployment: Deployment }>(`/projects/${id}/compose`, {

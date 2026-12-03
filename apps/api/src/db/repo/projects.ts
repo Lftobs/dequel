@@ -59,6 +59,8 @@ const mapProject = (row: typeof projects.$inferSelect): Project => {
 		composeService: row.composeService ?? null,
 		composePort: row.composePort ?? null,
 		composeServices: row.composeServices ?? null,
+		composeMode: (row.composeMode ?? "managed") as Project["composeMode"],
+		composeNetworks: Array.isArray(row.composeNetworks) ? (row.composeNetworks as string[]) : [],
 		buildCommand: row.buildCommand ?? null,
 		installCommand: row.installCommand ?? null,
 		outputDir: row.outputDir ?? null,
@@ -131,6 +133,8 @@ export const createProject = async (input: CreateProjectInput): Promise<Project>
 			composeService: input.composeService ?? null,
 			composePort: input.composePort ?? null,
 			composeServices: input.composeServices ?? null,
+			composeMode: input.composeMode ?? "managed",
+			composeNetworks: input.composeNetworks ?? [],
 			buildCommand: input.buildCommand ?? null,
 			installCommand: input.installCommand ?? null,
 			outputDir: input.outputDir ?? null,
@@ -302,6 +306,8 @@ export const updateProject = async (id: string, patch: Partial<CreateProjectInpu
 	if (patch.composeService !== undefined) updates.composeService = patch.composeService;
 	if (patch.composePort !== undefined) updates.composePort = patch.composePort;
 	if (patch.composeServices !== undefined) updates.composeServices = patch.composeServices;
+	if (patch.composeMode !== undefined) updates.composeMode = patch.composeMode;
+	if (patch.composeNetworks !== undefined) updates.composeNetworks = patch.composeNetworks;
 	if (patch.buildCommand !== undefined) updates.buildCommand = patch.buildCommand;
 	if (patch.installCommand !== undefined) updates.installCommand = patch.installCommand;
 	if (patch.outputDir !== undefined) updates.outputDir = patch.outputDir;

@@ -24,7 +24,13 @@ import { deployments } from "../db/schema";
 import { config } from "../utils/config";
 import { CANCELLED_FAILURE_REASON } from "../utils/failure-outcome";
 import { ensureProjectDashboard } from "../utils/grafana";
-import { buildWithCompose, destroyComposeStack } from "./compose";
+import {
+	buildRawCompose,
+	buildWithCompose,
+	destroyComposeStack,
+	deriveComposeProjectName,
+	findComposeFilePath,
+} from "./compose";
 import { deployComposeStack } from "./compose-deploy";
 import { ensureComposeVariables } from "./compose-vars";
 import { summarizeDeploymentError } from "./deployment-errors";
@@ -123,7 +129,9 @@ export class PipelineOrchestrator {
 		const project = deployment.projectId ? await getProjectById(deployment.projectId) : null;
 
 		if (project?.buildType === "compose") {
-			await destroyComposeStack(`deploy-${deploymentId}`).catch((e) =>
+			const stackName =
+				project.composeMode === "raw" ? deployment.containerName || `deploy-${deploymentId}` : `deploy-${deploymentId}`;
+			await destroyComposeStack(stackName).catch((e) =>
 				console.warn(`[Pipeline] Compose teardown failed for ${deploymentId}:`, e),
 			);
 		} else {
@@ -308,26 +316,42 @@ export class PipelineOrchestrator {
 					? await listEnvironmentVariablesForDeploy(deployment.projectId, environmentId ?? undefined)
 					: [];
 				if (project?.buildType === "compose") {
-					const envMap = await ensureComposeVariables({
-						workspacePath,
-						sourceDir: project?.sourceDir,
-						projectId: deployment.projectId ?? "",
-						environmentId: environmentId ?? undefined,
-						providedRows: envVarRows,
-						onLog: async (line) => {
-							await emitLog(deploymentId, "build", line);
-						},
-					});
-					await buildWithCompose(
-						workspacePath,
-						`deploy-${deploymentId}`,
-						async (line) => {
-							await emitLog(deploymentId, "build", line);
-						},
-						project?.sourceDir,
-						envMap,
-						controller.signal,
-					);
+					if (project.composeMode === "raw") {
+						await emitLog(
+							deploymentId,
+							"build",
+							"Raw mode: project environment variables are not injected; the compose file is the contract",
+						);
+						await buildRawCompose(
+							workspacePath,
+							async (line) => {
+								await emitLog(deploymentId, "build", line);
+							},
+							project?.sourceDir,
+							controller.signal,
+						);
+					} else {
+						const envMap = await ensureComposeVariables({
+							workspacePath,
+							sourceDir: project?.sourceDir,
+							projectId: deployment.projectId ?? "",
+							environmentId: environmentId ?? undefined,
+							providedRows: envVarRows,
+							onLog: async (line) => {
+								await emitLog(deploymentId, "build", line);
+							},
+						});
+						await buildWithCompose(
+							workspacePath,
+							`deploy-${deploymentId}`,
+							async (line) => {
+								await emitLog(deploymentId, "build", line);
+							},
+							project?.sourceDir,
+							envMap,
+							controller.signal,
+						);
+					}
 				} else if (project?.buildType === "dockerfile") {
 					const buildRows = envVarRows.filter((v) => v.scope !== "runtime");
 					const projectBuildArgs = Object.entries(project.buildArgs ?? {}).map(([key, value]) => ({
@@ -398,6 +422,7 @@ export class PipelineOrchestrator {
 
 			let envVars: Record<string, string> | undefined;
 			let envVarRows: { key: string; value: string; scope: string }[] = [];
+			const rawCompose = project?.buildType === "compose" && project.composeMode === "raw";
 			if (deployment.projectId) {
 				const rows = await listEnvironmentVariablesForDeploy(deployment.projectId, environmentId ?? undefined);
 				if (rows.length > 0) {
@@ -406,11 +431,16 @@ export class PipelineOrchestrator {
 					for (const v of rows) {
 						if (v.scope !== "build") envVars[v.key] = v.value;
 					}
-					await emitLog(
-						deploymentId,
-						"deploy",
-						`Injecting ${Object.keys(envVars).length} runtime environment variables`,
-					);
+					if (rawCompose) {
+						envVars = undefined;
+						envVarRows = [];
+					} else {
+						await emitLog(
+							deploymentId,
+							"deploy",
+							`Injecting ${Object.keys(envVars).length} runtime environment variables`,
+						);
+					}
 				}
 			}
 
@@ -488,6 +518,7 @@ export class PipelineOrchestrator {
 				});
 			}
 
+			let postDeployTarget: string | undefined;
 			if (project?.buildType === "compose") {
 				const composeRuntime = await deployComposeStack({
 					workspacePath,
@@ -498,7 +529,11 @@ export class PipelineOrchestrator {
 					composeService: project.composeService,
 					composePort: project.composePort,
 					composeServicesJson: (project as any).composeServices,
+					composeMode: rawCompose ? "raw" : "managed",
+					composeNetworks: project.composeNetworks ?? [],
+					server: targetServer,
 					oldDeploymentId,
+					oldStackName: oldContainerName,
 					envVars,
 					envVarRows,
 					signal: controller.signal,
@@ -507,7 +542,8 @@ export class PipelineOrchestrator {
 					},
 				});
 				runtimeContainerName = composeRuntime.containerName;
-				runtimeLiveUrl = composeRuntime.liveUrl;
+				runtimeLiveUrl = composeRuntime.liveUrl ?? "";
+				postDeployTarget = composeRuntime.primaryContainer ?? composeRuntime.containerName;
 			} else {
 				const runtime = await deployContainer(
 					deploymentId,
@@ -538,10 +574,11 @@ export class PipelineOrchestrator {
 				);
 				runtimeContainerName = runtime.containerName;
 				runtimeLiveUrl = runtime.liveUrl;
+				postDeployTarget = runtime.containerName;
 			}
 
-			if (project?.postDeployCommand && runtimeContainerName) {
-				await runPostDeployCommand(runtimeContainerName, project.postDeployCommand, {
+			if (project?.postDeployCommand && postDeployTarget) {
+				await runPostDeployCommand(postDeployTarget, project.postDeployCommand, {
 					server: targetServer,
 					onLog: async (line) => emitLog(deploymentId, "deploy", line),
 				});
@@ -609,9 +646,20 @@ export class PipelineOrchestrator {
 			if (!deployed) {
 				await emitLog(deploymentId, "system", "Cleaning up Docker resources from failed deployment");
 				if (project?.buildType === "compose") {
-					await destroyComposeStack(`deploy-${deploymentId}`).catch((e) =>
-						console.warn(`[Cleanup] Failed to tear down compose stack for ${deploymentId}:`, e),
-					);
+					if (project.composeMode === "raw" && workspacePath) {
+						try {
+							const composeFile = findComposeFilePath(workspacePath, project.sourceDir);
+							if (composeFile) {
+								const { readFile } = await import("node:fs/promises");
+								const rawName = deriveComposeProjectName(composeFile, await readFile(composeFile, "utf8"));
+								await destroyComposeStack(rawName).catch(() => {});
+							}
+						} catch {}
+					} else {
+						await destroyComposeStack(`deploy-${deploymentId}`).catch((e) =>
+							console.warn(`[Cleanup] Failed to tear down compose stack for ${deploymentId}:`, e),
+						);
+					}
 				} else {
 					await cleanupFailedDeployment(
 						deploymentId,

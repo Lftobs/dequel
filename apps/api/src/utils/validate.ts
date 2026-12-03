@@ -24,7 +24,29 @@ export interface ComposeServiceMapping {
 	serviceName: string;
 	subdomain?: string;
 	port?: number | string;
+	env?: Record<string, string>;
 }
+
+const COMPOSE_ENV_KEY_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
+
+export const validateComposeServiceEnv = (env: unknown): string | null => {
+	if (env === undefined || env === null) return null;
+	if (typeof env !== "object" || Array.isArray(env)) return "service env must be an object";
+	const input = env as Record<string, unknown>;
+	const keys = Object.keys(input);
+	if (keys.length > 50) return "service env accepts at most 50 entries";
+	for (const key of keys) {
+		if (!COMPOSE_ENV_KEY_RE.test(key)) {
+			return `service env key ${JSON.stringify(key)} must match [A-Za-z_][A-Za-z0-9_]*`;
+		}
+		const raw = input[key];
+		if (typeof raw !== "string" && typeof raw !== "number" && typeof raw !== "boolean") {
+			return `service env value for ${key} must be a string`;
+		}
+		if (String(raw).length > 4096) return "service env values must be at most 4096 characters";
+	}
+	return null;
+};
 
 export const validateComposeServiceMapping = (mapping: unknown): string | null => {
 	if (!mapping || typeof mapping !== "object") {
@@ -45,6 +67,8 @@ export const validateComposeServiceMapping = (mapping: unknown): string | null =
 			return "port must be an integer between 1 and 65535";
 		}
 	}
+	const envError = validateComposeServiceEnv((mapping as ComposeServiceMapping).env);
+	if (envError) return envError;
 	return null;
 };
 

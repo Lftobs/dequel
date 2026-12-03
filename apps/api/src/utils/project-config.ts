@@ -1,5 +1,12 @@
 import { isIP } from "node:net";
-import type { BuildCachePolicy, GitCloneMode, HealthCheckConfig, ImagePullPolicy, RestartPolicy } from "../types";
+import type {
+	BuildCachePolicy,
+	ComposeMode,
+	GitCloneMode,
+	HealthCheckConfig,
+	ImagePullPolicy,
+	RestartPolicy,
+} from "../types";
 
 export const BUILD_TYPES = new Set(["railpack", "compose", "dockerfile"]);
 export const SOURCE_TYPES = new Set(["git", "upload", "image"]);
@@ -9,7 +16,9 @@ export const IMAGE_PULL_POLICIES = new Set<ImagePullPolicy>(["always", "if-not-p
 export const RESTART_POLICIES = new Set<RestartPolicy>(["no", "always", "unless-stopped", "on-failure"]);
 export const HEALTH_CHECK_TYPES = new Set(["none", "http", "tcp", "command"]);
 export const BUILD_CACHE_POLICIES = new Set<BuildCachePolicy>(["default", "no-cache"]);
+export const COMPOSE_MODES = new Set<ComposeMode>(["managed", "raw"]);
 
+const COMPOSE_NETWORK_RE = /^[a-zA-Z0-9_.-]+$/;
 const IMAGE_REF_RE = /^[a-zA-Z0-9][a-zA-Z0-9._/:@-]*$/;
 const BUILD_ARG_KEY_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const HOSTNAME_RE = /^(?=.{1,253}$)[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?)*$/;
@@ -191,6 +200,33 @@ export const validateHealthCheck = (value: unknown): { value?: HealthCheckConfig
 	};
 };
 
+export const validateComposeMode = (value: unknown): { value?: ComposeMode; error?: string } => {
+	if (value === undefined || value === null) return {};
+	const mode = String(value);
+	if (!COMPOSE_MODES.has(mode as ComposeMode)) return { error: "composeMode must be managed or raw" };
+	return { value: mode as ComposeMode };
+};
+
+export const validateComposeNetworks = (value: unknown): { value?: string[]; error?: string } => {
+	if (value === undefined || value === null) return {};
+	if (!Array.isArray(value)) return { error: "composeNetworks must be an array" };
+	const entries: string[] = [];
+	const seen = new Set<string>();
+	for (const raw of value) {
+		const name = String(raw).trim();
+		if (!name) continue;
+		if (name.length > 64) return { error: "composeNetworks entries must be at most 64 characters" };
+		if (!COMPOSE_NETWORK_RE.test(name)) {
+			return { error: `composeNetworks entry ${JSON.stringify(name)} must match [a-zA-Z0-9_.-]+` };
+		}
+		if (seen.has(name)) continue;
+		seen.add(name);
+		entries.push(name);
+	}
+	if (entries.length > 5) return { error: "composeNetworks accepts at most 5 entries" };
+	return { value: entries };
+};
+
 export const validateProjectConfig = (
 	body: any,
 	options: { partial?: boolean } = {},
@@ -203,6 +239,8 @@ export const validateProjectConfig = (
 	buildCachePolicy?: BuildCachePolicy;
 	addHosts?: string[];
 	customRunOptions?: string[];
+	composeMode?: ComposeMode;
+	composeNetworks?: string[];
 } => {
 	if (body?.buildType !== undefined && !BUILD_TYPES.has(String(body.buildType))) {
 		return { error: "buildType must be railpack, compose, or dockerfile" };
@@ -268,6 +306,10 @@ export const validateProjectConfig = (
 	if (addHosts.error) return { error: addHosts.error };
 	const customRunOptions = validateCustomRunOptions(body?.customRunOptions);
 	if (customRunOptions.error) return { error: customRunOptions.error };
+	const composeMode = validateComposeMode(body?.composeMode);
+	if (composeMode.error) return { error: composeMode.error };
+	const composeNetworks = validateComposeNetworks(body?.composeNetworks);
+	if (composeNetworks.error) return { error: composeNetworks.error };
 	if (!options.partial) {
 		const sourceType = String(body?.sourceType ?? "git");
 		if (sourceType === "image" && !String(body?.imageRef ?? "").trim()) {
@@ -286,5 +328,7 @@ export const validateProjectConfig = (
 			body?.buildCachePolicy !== undefined ? (String(body.buildCachePolicy) as BuildCachePolicy) : undefined,
 		addHosts: addHosts.value,
 		customRunOptions: customRunOptions.value,
+		composeMode: composeMode.value,
+		composeNetworks: composeNetworks.value,
 	};
 };

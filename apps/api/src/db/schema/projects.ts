@@ -21,6 +21,8 @@ export const projects = pgTable(
 		composeService: text("compose_service"),
 		composePort: integer("compose_port"),
 		composeServices: jsonb("compose_services"),
+		composeMode: text("compose_mode").default("managed").notNull(),
+		composeNetworks: jsonb("compose_networks").notNull().default([]),
 		buildCommand: text("build_command"),
 		installCommand: text("install_command"),
 		outputDir: text("output_dir"),

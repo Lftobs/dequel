@@ -13,6 +13,7 @@ import { getServerById } from "../../db/repo/servers";
 import { parseContainerTargetPort } from "../../orchestrator/compose";
 import { guardProjectAccess } from "../../utils/access";
 import { config } from "../../utils/config";
+import { validateComposeMode, validateComposeNetworks } from "../../utils/project-config";
 import { safeSpawn } from "../../utils/process-exec";
 import { validateComposeServices } from "../../utils/validate";
 import { createZipStore } from "../../utils/zip-store";
@@ -210,6 +211,8 @@ export const projectComposeRoutes = new Elysia()
 			composeService: project.composeService,
 			composePort: project.composePort,
 			composeServices: project.composeServices,
+			composeMode: project.composeMode ?? "managed",
+			composeNetworks: project.composeNetworks ?? [],
 		});
 	})
 	.put("/projects/:id/compose", async ({ params: { id }, body, request, set }: any) => {
@@ -279,6 +282,19 @@ export const projectComposeRoutes = new Elysia()
 				typeof body.composeServices === "string" ? body.composeServices : JSON.stringify(body.composeServices);
 		}
 
+		const composeModeResult = validateComposeMode("composeMode" in (body ?? {}) ? body.composeMode : undefined);
+		if (composeModeResult.error) {
+			set.status = 400;
+			return fail(composeModeResult.error);
+		}
+		const composeNetworksResult = validateComposeNetworks(
+			"composeNetworks" in (body ?? {}) ? body.composeNetworks : undefined,
+		);
+		if (composeNetworksResult.error) {
+			set.status = 400;
+			return fail(composeNetworksResult.error);
+		}
+
 		let environmentId: string | undefined;
 		try {
 			environmentId =
@@ -313,6 +329,8 @@ export const projectComposeRoutes = new Elysia()
 			composeService: targetService,
 			composePort: targetPort,
 			composeServices: (composeServicesPayload ?? project.composeServices) as any,
+			composeMode: composeModeResult.value ?? project.composeMode ?? "managed",
+			composeNetworks: composeNetworksResult.value ?? project.composeNetworks ?? [],
 		});
 
 		const deployment = await createDeployment({

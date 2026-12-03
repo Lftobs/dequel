@@ -1,6 +1,7 @@
 import { readFile, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { isMap, isScalar, isSeq, parseDocument } from "yaml";
+import type { ComposeMode, Server } from "../types";
 import { type ComposeVolumeMount, syncComposeStackVolumes } from "../db/repo/volumes";
 import { config } from "../utils/config";
 import { dockerBin } from "../utils/docker-bin";
@@ -8,22 +9,30 @@ import { buildCaddySnippet } from "../utils/domain-verifier";
 import {
 	deployWithCompose,
 	destroyComposeStack,
-	deployWithCompose,
-	destroyComposeStack,
 	evaluateComposeContainerState,
+	extractComposeServices,
 	fetchContainerExitLogs,
 	findComposeFilePath,
 	getComposeContainerNames,
 	inspectComposeContainerStates,
 	parseAllComposeServices,
 } from "./compose";
-import { buildComposeScopedOverrideYaml, type ComposeEnvRow } from "./compose-env";
+import {
+	COMPOSE_NETWORKS_OVERRIDE_FILE,
+	buildNetworkOverrideForFile,
+	findUndeclaredRawNetworks,
+	parseComposeNetworkModel,
+	verifyExternalNetworks,
+} from "./compose-networks";
+import { type ComposeEnvRow, buildComposeScopedOverrideYaml, parseComposeServiceEnv } from "./compose-env";
+import { deriveComposeProjectName, deployRawCompose } from "./compose";
 import { parseComposeBuildServices } from "./compose-vars";
 import { reloadCaddy, tryRun } from "./runtime";
 
 export interface ComposeDeployResult {
 	containerName: string;
-	liveUrl: string;
+	liveUrl: string | null;
+	primaryContainer?: string;
 }
 
 const VERIFY_ATTEMPTS = 6;
@@ -183,7 +192,11 @@ export interface ComposeDeployOptions {
 	composeService?: string | null;
 	composePort?: number | null;
 	composeServicesJson?: string | null;
+	composeMode?: ComposeMode;
+	composeNetworks?: string[];
+	server?: Server | null;
 	oldDeploymentId?: string | null;
+	oldStackName?: string | null;
 	envVars?: Record<string, string>;
 	envVarRows?: ComposeEnvRow[];
 	signal?: AbortSignal;
@@ -191,6 +204,21 @@ export interface ComposeDeployOptions {
 }
 
 export const deployComposeStack = async (options: ComposeDeployOptions): Promise<ComposeDeployResult> => {
+	const mode: ComposeMode = options.composeMode === "raw" ? "raw" : "managed";
+	const networks = [...new Set((options.composeNetworks ?? []).map((n) => n.trim()).filter(Boolean))];
+	if (networks.length > 0) {
+		await verifyExternalNetworks(networks, options.server ?? null);
+	}
+	if (mode === "raw") {
+		return deployRawComposeStack(options, networks);
+	}
+	return deployManagedComposeStack(options, networks);
+};
+
+const deployManagedComposeStack = async (
+	options: ComposeDeployOptions,
+	networks: string[],
+): Promise<ComposeDeployResult> => {
 	const {
 		workspacePath,
 		deploymentId,
@@ -220,16 +248,17 @@ export const deployComposeStack = async (options: ComposeDeployOptions): Promise
 	}
 
 	const allServices = parseAllComposeServices(workspacePath, sourceDir, composeService, composePort);
+	const serviceEnv = parseComposeServiceEnv(composeServicesJson);
 
 	let overridePath: string | null = null;
 	const rows = envVarRows ?? (envVars ? Object.entries(envVars).map(([key, value]) => ({ key, value })) : []);
-	if (rows.length > 0) {
-		const composeFile = findComposeFilePath(workspacePath, sourceDir);
+	if (rows.length > 0 || Object.keys(serviceEnv).length > 0) {
 		const buildServices = composeFile ? await parseComposeBuildServices(composeFile) : [];
 		const overrideYaml = buildComposeScopedOverrideYaml(
 			allServices.map((s) => s.serviceName),
 			buildServices,
 			rows,
+			serviceEnv,
 		);
 		if (overrideYaml) {
 			overridePath = join(workspacePath, "dequel-env-override.yml");
@@ -239,10 +268,35 @@ export const deployComposeStack = async (options: ComposeDeployOptions): Promise
 			await onLog(
 				`Injecting ${runtimeCount} runtime env var(s) into ${allServices.length} service(s) and ${buildCount} build arg(s) into ${buildServices.length} buildable service(s) via override file.`,
 			);
+			const serviceEnvCount = Object.keys(serviceEnv).length;
+			if (serviceEnvCount > 0) {
+				await onLog(
+					`Applying per-service env overrides to ${serviceEnvCount} service(s); service values win on collision.`,
+				);
+			}
 		}
 	}
 
-	await deployWithCompose(workspacePath, `deploy-${deploymentId}`, onLog, sourceDir, envVars, signal, overridePath);
+	let networkOverridePath: string | null = null;
+	if (networks.length > 0 && composeFile) {
+		const networkOverrideYaml = await buildNetworkOverrideForFile(composeFile, networks);
+		if (networkOverrideYaml) {
+			networkOverridePath = join(dirname(composeFile), COMPOSE_NETWORKS_OVERRIDE_FILE);
+			await writeFile(networkOverridePath, networkOverrideYaml);
+			await onLog(`Attaching external network(s) via override: ${networks.join(", ")}`);
+		}
+	}
+
+	await deployWithCompose(
+		workspacePath,
+		`deploy-${deploymentId}`,
+		onLog,
+		sourceDir,
+		envVars,
+		signal,
+		overridePath,
+		networkOverridePath,
+	);
 
 	const composeContainers = await getComposeContainerNames(`deploy-${deploymentId}`);
 	const containerFor = (serviceName: string) =>
@@ -313,4 +367,61 @@ export const deployComposeStack = async (options: ComposeDeployOptions): Promise
 	const liveUrl = rawBaseDomain === "localhost" ? `http://${slug}.localhost` : `https://${slug}.${rawBaseDomain}`;
 
 	return { containerName, liveUrl };
+};
+
+const deployRawComposeStack = async (
+	options: ComposeDeployOptions,
+	networks: string[],
+): Promise<ComposeDeployResult> => {
+	const { workspacePath, sourceDir, composeService, oldDeploymentId, oldStackName, signal, onLog } = options;
+
+	const composeFile = findComposeFilePath(workspacePath, sourceDir);
+	if (!composeFile) {
+		throw new Error("No docker-compose.yml found in workspace.");
+	}
+	const composeText = await readFile(composeFile, "utf8");
+	const stackName = deriveComposeProjectName(composeFile, composeText);
+
+	await onLog(`Raw mode: deploying ${basename(composeFile)} verbatim as stack "${stackName}"`);
+	await onLog("Raw mode: Dequel will not manage ports, env vars, or domains for this stack.");
+
+	if (networks.length > 0) {
+		const model = parseComposeNetworkModel(composeText);
+		const undeclared = findUndeclaredRawNetworks(networks, model);
+		if (undeclared.length > 0) {
+			throw new Error(
+				`Raw compose file does not declare external network(s): ${undeclared.join(", ")}. Declare them under networks: with external: true.`,
+			);
+		}
+		await onLog(`Raw mode: external network(s) ${networks.join(", ")} are declared in the compose file`);
+	}
+
+	const previousStacks = new Set<string>();
+	if (oldStackName) previousStacks.add(oldStackName);
+	if (oldDeploymentId) previousStacks.add(`deploy-${oldDeploymentId}`);
+	previousStacks.delete(stackName);
+	for (const name of previousStacks) {
+		await onLog(`Raw mode: removing previous stack ${name}`);
+		await destroyComposeStack(name).catch((e) =>
+			onLog(`Warning: failed to tear down previous stack ${name}: ${e?.message ?? e}`),
+		);
+	}
+
+	await deployRawCompose(workspacePath, onLog, sourceDir, signal);
+
+	const serviceNames = extractComposeServices(workspacePath, sourceDir).map((s) => s.serviceName);
+	const primaryService =
+		composeService && serviceNames.includes(composeService) ? composeService : (serviceNames[0] ?? stackName);
+
+	const composeContainers = await getComposeContainerNames(stackName);
+	const containerFor = (serviceName: string) => composeContainers.get(serviceName) || `${stackName}-${serviceName}-1`;
+
+	const verifyTargets = new Map(serviceNames.map((svc) => [svc, containerFor(svc)]));
+	await verifyComposeStackAfterUp(verifyTargets, primaryService, onLog, signal);
+
+	for (const svc of serviceNames) {
+		await tryRun(dockerBin, ["network", "connect", config.dockerNetwork, containerFor(svc)]);
+	}
+
+	return { containerName: stackName, liveUrl: null, primaryContainer: containerFor(primaryService) };
 };

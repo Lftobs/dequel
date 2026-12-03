@@ -27,6 +27,7 @@ export type ImagePullPolicy = "always" | "if-not-present" | "never";
 export type RestartPolicy = "no" | "always" | "unless-stopped" | "on-failure";
 export type BuildCachePolicy = "default" | "no-cache";
 export type HealthCheckType = "none" | "http" | "tcp" | "command";
+export type ComposeMode = "managed" | "raw";
 export type DomainTlsMode = "auto" | "custom" | "dns";
 export type NotificationEvent =
 	| "deployment_failed"
@@ -66,6 +67,8 @@ export interface Project {
 	composeService?: string | null;
 	composePort?: number | null;
 	composeServices?: string | null;
+	composeMode?: ComposeMode;
+	composeNetworks?: string[];
 	buildCommand: string | null;
 	installCommand?: string | null;
 	outputDir?: string | null;

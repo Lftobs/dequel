@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
-import { dirname, join, resolve, sep } from "node:path";
+import { basename, dirname, join, resolve, sep } from "node:path";
 import type { Server } from "../types";
 import { dockerBin } from "../utils/docker-bin";
 import { dockerRun } from "../utils/docker-run";
@@ -327,6 +327,7 @@ export const deployWithCompose = async (
 	envVars?: Record<string, string>,
 	signal?: AbortSignal,
 	overrideFilePath?: string | null,
+	networkOverrideFilePath?: string | null,
 ): Promise<void> => {
 	const composeFile = findComposeFilePath(workspacePath, sourceDir);
 	if (!composeFile) {
@@ -339,6 +340,7 @@ export const deployWithCompose = async (
 
 	const args = ["-f", composeFile];
 	if (overrideFilePath) args.push("-f", overrideFilePath);
+	if (networkOverrideFilePath) args.push("-f", networkOverrideFilePath);
 	args.push("-p", projectName, "up", "-d");
 
 	const res = await spawnComposeCommand(args, cwd, envVars, onLog, signal);
@@ -347,6 +349,65 @@ export const deployWithCompose = async (
 	}
 
 	await onLog("Docker Compose stack started.");
+};
+
+export const buildRawCompose = async (
+	workspacePath: string,
+	onLog: (line: string) => Promise<void>,
+	sourceDir?: string | null,
+	signal?: AbortSignal,
+): Promise<void> => {
+	const composeFile = findComposeFilePath(workspacePath, sourceDir);
+	if (!composeFile) {
+		throw new Error("No docker-compose.yml found in workspace.");
+	}
+	await onLog("Raw mode: building the stack exactly as the compose file defines it...");
+	const res = await spawnComposeCommand(["-f", composeFile, "build"], dirname(composeFile), undefined, onLog, signal);
+	if (res.code !== 0) {
+		throw new Error(`docker compose build failed: ${res.stderr || res.stdout}`);
+	}
+	await onLog("Docker Compose build completed successfully.");
+};
+
+export const deployRawCompose = async (
+	workspacePath: string,
+	onLog: (line: string) => Promise<void>,
+	sourceDir?: string | null,
+	signal?: AbortSignal,
+): Promise<void> => {
+	const composeFile = findComposeFilePath(workspacePath, sourceDir);
+	if (!composeFile) {
+		throw new Error("No docker-compose.yml found in workspace.");
+	}
+	await onLog("Raw mode: starting the stack without renaming or overrides...");
+	const res = await spawnComposeCommand(
+		["-f", composeFile, "up", "-d"],
+		dirname(composeFile),
+		undefined,
+		onLog,
+		signal,
+	);
+	if (res.code !== 0) {
+		throw new Error(`docker compose up failed: ${res.stderr || res.stdout}`);
+	}
+	await onLog("Docker Compose stack started.");
+};
+
+export const deriveComposeProjectName = (composeFile: string, composeText: string): string => {
+	try {
+		const parsed = parseYaml(composeText) as any;
+		const declared = parsed?.name;
+		if (typeof declared === "string" && declared.trim()) {
+			return declared
+				.trim()
+				.toLowerCase()
+				.replace(/[^a-z0-9_-]/g, "");
+		}
+	} catch {}
+	const base = basename(dirname(composeFile))
+		.toLowerCase()
+		.replace(/[^a-z0-9_-]/g, "");
+	return base || "compose";
 };
 
 export const destroyComposeStack = async (projectName: string, server?: Server | null): Promise<void> => {

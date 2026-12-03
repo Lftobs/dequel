@@ -151,6 +151,8 @@ export const projectsRoutes = new Elysia()
 					? body.composeServices
 					: JSON.stringify(body.composeServices)
 				: null,
+			composeMode: projectConfig.composeMode ?? "managed",
+			composeNetworks: projectConfig.composeNetworks ?? [],
 			buildCommand: body.buildCommand || undefined,
 			installCommand: body.installCommand || undefined,
 			outputDir: body.outputDir || undefined,
@@ -249,6 +251,8 @@ export const projectsRoutes = new Elysia()
 							: JSON.stringify(body.composeServices)
 						: null
 					: undefined,
+			composeMode: "composeMode" in (body ?? {}) ? (projectConfig.composeMode ?? "managed") : undefined,
+			composeNetworks: "composeNetworks" in (body ?? {}) ? (projectConfig.composeNetworks ?? []) : undefined,
 			buildCommand: "buildCommand" in (body ?? {}) ? body.buildCommand || null : undefined,
 			installCommand: "installCommand" in (body ?? {}) ? body.installCommand || null : undefined,
 			outputDir: "outputDir" in (body ?? {}) ? body.outputDir || null : undefined,

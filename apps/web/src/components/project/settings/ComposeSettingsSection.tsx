@@ -1,21 +1,27 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { AlertCircle, CheckCircle2, Layers, Play, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { AlertCircle, CheckCircle2, Globe, Layers, Network, Play, Plus, RefreshCw, Terminal, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import * as api from "../../../api/client";
-import type { Project } from "../../../types";
+import type { ComposeMode, Project } from "../../../types";
+import { cn } from "../../../lib/utils";
 import { Alert, AlertDescription } from "../../ui/alert";
 import { Badge } from "../../ui/badge";
 import { Button } from "../../ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../../ui/card";
 import { Input } from "../../ui/input";
+import {
+	type ComposeEnvPair,
+	type ComposeServiceRow,
+	ComposeServiceRouting,
+	emptyEnvPair,
+	envPairsToRecord,
+	recordToEnvPairs,
+} from "./ComposeServiceRouting";
 
-interface ComposeServiceRow {
-	id: string;
-	serviceName: string;
-	port: string;
-	subdomain: string;
-}
+const MAX_NETWORKS = 5;
+const NETWORK_NAME_RE = /^[a-zA-Z0-9_.-]+$/;
+const ENV_KEY_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
 interface ComposeSettingsSectionProps {
 	project: Project;
@@ -33,6 +39,10 @@ export function ComposeSettingsSection({ project }: ComposeSettingsSectionProps)
 	const [composeCode, setComposeCode] = useState("");
 	const [primaryService, setPrimaryService] = useState("");
 	const [primaryPort, setPrimaryPort] = useState("");
+	const [composeMode, setComposeMode] = useState<ComposeMode>("managed");
+	const [networks, setNetworks] = useState<string[]>([]);
+	const [networkDraft, setNetworkDraft] = useState("");
+	const [networkError, setNetworkError] = useState<string | null>(null);
 	const [servicesList, setServicesList] = useState<ComposeServiceRow[]>([]);
 	const [parseError, setParseError] = useState<string | null>(null);
 	const [detectedServices, setDetectedServices] = useState<string[]>([]);
@@ -51,23 +61,35 @@ export function ComposeSettingsSection({ project }: ComposeSettingsSectionProps)
 						? String((project as any).composePort)
 						: "",
 			);
+			setComposeMode(data.composeMode ?? (project as any).composeMode ?? "managed");
+			setNetworks(data.composeNetworks ?? (project as any).composeNetworks ?? []);
 
 			const rawServices = data.composeServices ?? (project as any).composeServices;
 			if (rawServices) {
 				try {
 					const parsed = typeof rawServices === "string" ? JSON.parse(rawServices) : rawServices;
 					if (Array.isArray(parsed) && parsed.length > 0) {
-						setServicesList(parsed);
+						setServicesList(
+							parsed.map((row: any) => ({
+								id: String(row.id ?? `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`),
+								serviceName: String(row.serviceName ?? ""),
+								port: row.port !== undefined && row.port !== null ? String(row.port) : "",
+								subdomain: String(row.subdomain ?? ""),
+								env: recordToEnvPairs(row.env),
+							})),
+						);
 						return;
 					}
 				} catch {}
 			}
+			const entryService = data.composeService || (project as any).composeService || "";
 			setServicesList([
 				{
 					id: "1",
-					serviceName: data.composeService || (project as any).composeService || "",
+					serviceName: entryService,
 					port: data.composePort ? String(data.composePort) : "",
 					subdomain: "",
+					env: [],
 				},
 			]);
 		}
@@ -109,6 +131,8 @@ export function ComposeSettingsSection({ project }: ComposeSettingsSectionProps)
 			composeService?: string;
 			composePort?: number;
 			composeServices?: any[];
+			composeMode: ComposeMode;
+			composeNetworks: string[];
 		}) => api.updateProjectCompose(project.id, payload),
 		onSuccess: (res) => {
 			setSaveSuccess(true);
@@ -126,19 +150,65 @@ export function ComposeSettingsSection({ project }: ComposeSettingsSectionProps)
 		},
 	});
 
+	const addNetwork = () => {
+		const name = networkDraft.trim();
+		setNetworkError(null);
+		if (!name) return;
+		if (!NETWORK_NAME_RE.test(name)) {
+			setNetworkError("Network names may only contain letters, digits, dots, dashes, and underscores");
+			return;
+		}
+		if (networks.includes(name)) {
+			setNetworkDraft("");
+			return;
+		}
+		if (networks.length >= MAX_NETWORKS) {
+			setNetworkError(`At most ${MAX_NETWORKS} external networks`);
+			return;
+		}
+		setNetworks((prev) => [...prev, name]);
+		setNetworkDraft("");
+	};
+
 	const handleSave = () => {
+		if (composeMode === "managed") {
+			for (const row of servicesList) {
+				for (const pair of row.env) {
+					if (pair.key.trim() && !ENV_KEY_RE.test(pair.key.trim())) {
+						setParseError(
+							`Environment variable name "${pair.key.trim()}" must start with a letter or underscore and use letters, digits, or underscores`,
+						);
+						return;
+					}
+				}
+			}
+		}
+		setParseError(null);
 		const targetService = primaryService.trim() || detectedServices[0] || undefined;
 		const targetPort = primaryPort.trim() ? Number(primaryPort) : undefined;
 		updateMutation.mutate({
 			compose: composeCode,
 			composeService: targetService,
 			composePort: targetPort,
-			composeServices: servicesList,
+			composeServices:
+				composeMode === "managed"
+					? servicesList.map((row) => ({
+							serviceName: row.serviceName,
+							port: row.port.trim() ? Number(row.port) : undefined,
+							subdomain: row.subdomain.trim() || undefined,
+							env: envPairsToRecord(row.env),
+						}))
+					: undefined,
+			composeMode,
+			composeNetworks: networks,
 		});
 	};
 
 	const addRow = () => {
-		setServicesList((prev) => [...prev, { id: String(Date.now()), serviceName: "", port: "", subdomain: "" }]);
+		setServicesList((prev) => [
+			...prev,
+			{ id: `${Date.now()}-${prev.length}`, serviceName: "", port: "", subdomain: "", env: [] },
+		]);
 	};
 
 	const removeRow = (id: string) => {
@@ -146,8 +216,26 @@ export function ComposeSettingsSection({ project }: ComposeSettingsSectionProps)
 		setServicesList((prev) => prev.filter((r) => r.id !== id));
 	};
 
-	const updateRow = (id: string, field: keyof ComposeServiceRow, val: string) => {
+	const updateRow = (id: string, field: keyof Omit<ComposeServiceRow, "env">, val: string) => {
 		setServicesList((prev) => prev.map((r) => (r.id === id ? { ...r, [field]: val } : r)));
+	};
+
+	const addEnv = (rowId: string) => {
+		setServicesList((prev) => prev.map((r) => (r.id === rowId ? { ...r, env: [...r.env, emptyEnvPair()] } : r)));
+	};
+
+	const removeEnv = (rowId: string, pairId: string) => {
+		setServicesList((prev) =>
+			prev.map((r) => (r.id === rowId ? { ...r, env: r.env.filter((p) => p.id !== pairId) } : r)),
+		);
+	};
+
+	const updateEnv = (rowId: string, pairId: string, field: keyof Omit<ComposeEnvPair, "id">, val: string) => {
+		setServicesList((prev) =>
+			prev.map((r) =>
+				r.id === rowId ? { ...r, env: r.env.map((p) => (p.id === pairId ? { ...p, [field]: val } : p)) } : r,
+			),
+		);
 	};
 
 	if (isLoading) {
@@ -167,6 +255,11 @@ export function ComposeSettingsSection({ project }: ComposeSettingsSectionProps)
 		);
 	}
 
+	const modes: { key: ComposeMode; title: string; hint: string }[] = [
+		{ key: "managed", title: "Managed", hint: "Dequel maps ports, injects env vars, and manages domains" },
+		{ key: "raw", title: "Raw", hint: "Deploy the file verbatim with no Dequel overrides" },
+	];
+
 	return (
 		<div className="space-y-6">
 			<Card className="bg-[#0c0c0e]/60 border-[#222227] rounded-xl overflow-hidden">
@@ -185,7 +278,11 @@ export function ComposeSettingsSection({ project }: ComposeSettingsSectionProps)
 								type="button"
 								variant="outline"
 								size="sm"
-								onClick={() => setComposeCode(data?.compose || "")}
+								onClick={() => {
+									setComposeCode(data?.compose || "");
+									setNetworks(data?.composeNetworks ?? []);
+									setComposeMode(data?.composeMode ?? "managed");
+								}}
 								className="h-8 text-xs border-[#222227] bg-[#141418] hover:bg-[#1a1a20] text-zinc-300"
 							>
 								<RefreshCw className="h-3.5 w-3.5 mr-1" /> Revert
@@ -247,6 +344,43 @@ export function ComposeSettingsSection({ project }: ComposeSettingsSectionProps)
 						</Alert>
 					)}
 
+					<div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+						{modes.map((mode) => (
+							<button
+								key={mode.key}
+								type="button"
+								onClick={() => setComposeMode(mode.key)}
+								aria-pressed={composeMode === mode.key}
+								className={cn(
+									"flex flex-col items-start gap-1.5 p-3.5 rounded-xl border text-left transition-all select-none active:scale-[0.98]",
+									composeMode === mode.key
+										? "border-orange-500/30 bg-orange-500/5 text-zinc-200"
+										: "border-[#222227] bg-[#141418] hover:bg-[#1a1a20] text-zinc-400",
+								)}
+							>
+								<div className="flex items-center gap-1.5 font-bold text-xs text-zinc-200">
+									{mode.key === "managed" ? (
+										<Globe className="h-4 w-4 text-orange-500" />
+									) : (
+										<Terminal className="h-4 w-4 text-orange-500" />
+									)}
+									{mode.title}
+								</div>
+								<span className="text-[10px] text-zinc-500 leading-relaxed">{mode.hint}</span>
+							</button>
+						))}
+					</div>
+
+					{composeMode === "raw" && (
+						<Alert className="bg-amber-500/10 border-amber-500/20 text-amber-300">
+							<AlertCircle className="h-4 w-4 text-amber-400" />
+							<AlertDescription className="text-xs">
+								Raw mode: Dequel will not manage ports, env vars, or domains for this stack. The compose file is the
+								contract; project-wide and per-service environment settings below are ignored on deploy.
+							</AlertDescription>
+						</Alert>
+					)}
+
 					<div className="space-y-1.5">
 						<div className="flex items-center justify-between">
 							<label htmlFor="compose-editor" className="text-xs font-bold text-zinc-300">
@@ -268,111 +402,77 @@ export function ComposeSettingsSection({ project }: ComposeSettingsSectionProps)
 
 			<Card className="bg-[#0c0c0e]/60 border-[#222227] rounded-xl overflow-hidden">
 				<CardHeader className="p-6 pb-4 border-b border-[#222227]">
-					<CardTitle className="text-base text-zinc-200">Ingress & Service Routing</CardTitle>
+					<CardTitle className="text-base text-zinc-200 flex items-center gap-2">
+						<Network className="h-4 w-4 text-orange-500" /> External Networks
+					</CardTitle>
 					<CardDescription className="text-xs text-zinc-400">
-						Map exposed services to public URLs. Entry service receives primary domain traffic; additional services
-						receive subdomain routes.
+						Attach the stack to existing Docker networks on the deployment node (up to {MAX_NETWORKS}). They must exist
+						on the node; in raw mode the compose file must declare them under{" "}
+						<code className="font-mono text-[10px] text-zinc-300">networks: with external: true</code>.
 					</CardDescription>
 				</CardHeader>
-				<CardContent className="p-6 space-y-4">
-					<div className="space-y-3">
-						{servicesList.map((item, index) => (
-							<div key={item.id} className="p-3.5 rounded-xl bg-[#141418] border border-[#222227] space-y-3">
-								<div className="flex items-center justify-between">
-									<div className="flex items-center gap-2">
-										<span className="text-[11px] font-bold text-orange-500 uppercase tracking-wider">
-											Service #{index + 1}
-										</span>
-										{index === 0 && (
-											<span className="px-2 py-0.5 rounded text-[10px] font-bold bg-orange-500/20 text-orange-400 border border-orange-500/40 uppercase tracking-wider">
-												ENTRY
-											</span>
-										)}
-									</div>
-									{servicesList.length > 1 && index > 0 && (
-										<Button
-											type="button"
-											variant="ghost"
-											size="sm"
-											onClick={() => removeRow(item.id)}
-											className="h-7 text-xs text-zinc-500 hover:text-rose-400 hover:bg-rose-500/10 px-2 rounded-lg"
-										>
-											<Trash2 className="h-3.5 w-3.5 mr-1" /> Remove
-										</Button>
-									)}
-								</div>
-
-								<div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-									<div>
-										<label
-											htmlFor={`compose-service-${item.id}`}
-											className="block text-[11px] font-semibold text-zinc-400 mb-1"
-										>
-											Service Name
-										</label>
-										<Input
-											id={`compose-service-${item.id}`}
-											placeholder="e.g. web or app"
-											value={item.serviceName}
-											onChange={(e) => updateRow(item.id, "serviceName", e.target.value)}
-											className="bg-[#0c0c0e] border-[#222227] text-zinc-200 text-xs h-9 font-mono focus:border-orange-500"
-										/>
-									</div>
-									<div>
-										<label
-											htmlFor={`compose-port-${item.id}`}
-											className="block text-[11px] font-semibold text-zinc-400 mb-1"
-										>
-											Internal Port
-										</label>
-										<Input
-											id={`compose-port-${item.id}`}
-											placeholder="e.g. 80 or 3000"
-											type="number"
-											value={item.port}
-											onChange={(e) => updateRow(item.id, "port", e.target.value)}
-											className="bg-[#0c0c0e] border-[#222227] text-zinc-200 text-xs h-9 font-mono focus:border-orange-500"
-										/>
-									</div>
-									<div>
-										<label
-											htmlFor={`compose-subdomain-${item.id}`}
-											className="block text-[11px] font-semibold text-zinc-400 mb-1"
-										>
-											Routing Target
-										</label>
-										{index === 0 ? (
-											<div className="flex items-center gap-1.5 h-9 px-3 bg-[#0c0c0e] border border-[#222227] rounded-lg text-xs text-zinc-400 font-mono">
-												<span className="px-1.5 py-0.5 rounded bg-orange-500/20 text-orange-400 border border-orange-500/30 text-[10px] font-bold">
-													ROOT
-												</span>
-												<span className="text-zinc-500 text-[11px]">Primary Domain Ingress</span>
-											</div>
-										) : (
-											<Input
-												id={`compose-subdomain-${item.id}`}
-												placeholder="e.g. api (subdomain)"
-												value={item.subdomain}
-												onChange={(e) => updateRow(item.id, "subdomain", e.target.value)}
-												className="bg-[#0c0c0e] border-[#222227] text-zinc-200 text-xs h-9 font-mono focus:border-orange-500"
-											/>
-										)}
-									</div>
-								</div>
-							</div>
-						))}
-
+				<CardContent className="p-6 space-y-3">
+					{networks.length > 0 && (
+						<div className="flex flex-wrap gap-2">
+							{networks.map((name) => (
+								<Badge
+									key={name}
+									variant="secondary"
+									className="bg-orange-500/10 text-orange-400 border border-orange-500/20 text-[11px] font-mono px-2 py-1 gap-1"
+								>
+									{name}
+									<button
+										type="button"
+										aria-label={`Remove network ${name}`}
+										onClick={() => setNetworks((prev) => prev.filter((n) => n !== name))}
+										className="hover:text-rose-400 transition-colors"
+									>
+										<X className="h-3 w-3" />
+									</button>
+								</Badge>
+							))}
+						</div>
+					)}
+					<div className="flex gap-2">
+						<Input
+							id="compose-network-input"
+							placeholder="e.g. legacy_net or shared_proxy"
+							value={networkDraft}
+							onChange={(e) => setNetworkDraft(e.target.value)}
+							onKeyDown={(e) => {
+								if (e.key === "Enter") {
+									e.preventDefault();
+									addNetwork();
+								}
+							}}
+							className="bg-[#0c0c0e] border-[#222227] text-zinc-200 text-xs h-9 font-mono focus:border-orange-500 flex-1"
+						/>
 						<Button
 							type="button"
-							onClick={addRow}
 							variant="outline"
-							className="w-full bg-[#141418] border-dashed border-[#222227] hover:border-orange-500/50 text-xs text-zinc-400 hover:text-zinc-200 font-semibold flex items-center justify-center gap-1.5 h-9 rounded-xl transition-all"
+							size="sm"
+							onClick={addNetwork}
+							disabled={networks.length >= MAX_NETWORKS}
+							className="h-9 px-3 text-xs border-[#222227] bg-[#141418] hover:bg-[#1a1a20] text-zinc-300"
 						>
-							<Plus className="h-3.5 w-3.5 text-orange-500" /> Add Another Service Route
+							<Plus className="h-3.5 w-3.5 mr-1 text-orange-500" /> Add
 						</Button>
 					</div>
+					{networkError && <p className="text-[11px] text-rose-400">{networkError}</p>}
 				</CardContent>
 			</Card>
+
+			{composeMode === "managed" && (
+				<ComposeServiceRouting
+					servicesList={servicesList}
+					onAddRow={addRow}
+					onRemoveRow={removeRow}
+					onUpdateRow={updateRow}
+					onAddEnv={addEnv}
+					onRemoveEnv={removeEnv}
+					onUpdateEnv={updateEnv}
+				/>
+			)}
 		</div>
 	);
 }
