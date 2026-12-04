@@ -68,6 +68,16 @@ export const clickhouseAdapter: BackupAdapter = {
 		if (result.code !== 0) throw new Error(result.stderr || result.stdout || "ClickHouse restore failed");
 	},
 
+	async importDump(ctx: BackupContext, data: Readable): Promise<void> {
+		const result = await dockerExecWithStdin(
+			ctx.target.containerName,
+			["clickhouse-client", ...clientBase(ctx, true), "--multiquery"],
+			data,
+			ctx.server,
+		);
+		if (result.code !== 0) throw new Error(result.stderr || result.stdout || "ClickHouse import failed");
+	},
+
 	async ping(ctx: BackupContext): Promise<boolean> {
 		try {
 			const result = await dockerExec(

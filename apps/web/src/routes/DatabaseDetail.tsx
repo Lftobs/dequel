@@ -4,6 +4,7 @@ import {
 	ArrowLeft,
 	Clock,
 	Database as DatabaseIcon,
+	FileUp,
 	HardDrive,
 	Play,
 	RefreshCw,
@@ -16,6 +17,7 @@ import {
 import { useState } from "react";
 import * as api from "../api/client";
 import { DatabaseBackupManager } from "../components/databases/DatabaseBackupManager";
+import { DatabaseImportPanel } from "../components/databases/DatabaseImportPanel";
 import { DatabaseOverview } from "../components/databases/DatabaseOverview";
 import { DatabaseSettingsForm } from "../components/databases/DatabaseSettingsForm";
 import { DatabaseStudio } from "../components/databases/DatabaseStudio";
@@ -195,6 +197,10 @@ export function DatabaseDetail({ databaseId }: { databaseId: string }) {
 						<Clock className="h-3.5 w-3.5" />
 						Backups & Restore
 					</TabsTrigger>
+					<TabsTrigger value="import" className="gap-2">
+						<FileUp className="h-3.5 w-3.5" />
+						Import
+					</TabsTrigger>
 					<TabsTrigger value="settings" className="gap-2">
 						<HardDrive className="h-3.5 w-3.5" />
 						Database Settings
@@ -216,7 +222,12 @@ export function DatabaseDetail({ databaseId }: { databaseId: string }) {
 					<DatabaseBackupManager database={database} />
 				</TabsContent>
 
-				{/* Tab 4: Database Settings */}
+				{/* Tab 4: Import */}
+				<TabsContent value="import">
+					<DatabaseImportPanel database={database} />
+				</TabsContent>
+
+				{/* Tab 5: Database Settings */}
 				<TabsContent value="settings">
 					<DatabaseSettingsForm database={database} onRefetch={refetch} />
 				</TabsContent>

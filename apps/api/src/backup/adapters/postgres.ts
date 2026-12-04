@@ -63,6 +63,10 @@ export const postgresAdapter: BackupAdapter = {
 		await restoreDump(ctx, data);
 	},
 
+	async importDump(ctx: BackupContext, data: Readable): Promise<void> {
+		await restoreDump(ctx, data);
+	},
+
 	async ping(ctx: BackupContext): Promise<boolean> {
 		try {
 			const result = await dockerExec(

@@ -529,6 +529,18 @@ export interface RestoreTestRecord {
 	completedAt: string | null;
 }
 
+export interface DatabaseImport {
+	id: string;
+	databaseId: string;
+	sourceType: "upload" | "url" | "text";
+	filename: string | null;
+	sizeBytes: number | null;
+	status: "pending" | "running" | "completed" | "failed";
+	error: string | null;
+	createdAt: string;
+	completedAt: string | null;
+}
+
 export interface BackupStorageSettingsData {
 	type: "local" | "s3";
 	path?: string;

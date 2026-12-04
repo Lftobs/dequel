@@ -1,5 +1,6 @@
-import type { Readable } from "node:stream";
+import { Readable } from "node:stream";
 import { dockerExec, dockerExecStream, dockerExecWithStdin, dockerRun } from "../../utils/docker-run";
+import { peekHeader } from "../../utils/stream-peek";
 import type { BackupAdapter, BackupContext, ImportDumpOptions } from "../adapter";
 import type { DatabaseType } from "../types";
 
@@ -64,6 +65,18 @@ export const createRedisFamilyAdapter = ({ engine, clientBin }: RedisFamilyConfi
 
 	async restore(ctx: BackupContext, data: Readable): Promise<void> {
 		await swapRdbFile(ctx, clientBin, data);
+		await waitForPing(ctx, engine, clientBin);
+	},
+
+	async importDump(ctx: BackupContext, data: Readable, opts: ImportDumpOptions): Promise<void> {
+		if (opts.gzip) throw new Error(`${engine} does not accept gzip-compressed dumps`);
+		const { header, stream } = await peekHeader(data, 5);
+		if (header.toString("utf8", 0, 5) !== "REDIS") {
+			const payload = await collectBuffer(stream);
+			await dockerExecWithStdin(ctx.target.containerName, authArgs(ctx, clientBin), Readable.from(payload), ctx.server);
+			return;
+		}
+		await swapRdbFile(ctx, clientBin, stream);
 		await waitForPing(ctx, engine, clientBin);
 	},
 

@@ -34,6 +34,23 @@ export const mongoAdapter: BackupAdapter = {
 		if (result.code !== 0) throw new Error(result.stderr || result.stdout || "MongoDB restore failed");
 	},
 
+	async importDump(ctx: BackupContext, data: Readable, opts: ImportDumpOptions): Promise<void> {
+		const result = await dockerExecWithStdin(
+			ctx.target.containerName,
+			[
+				"mongorestore",
+				"--uri",
+				`mongodb://${ctx.target.credentials.username}:${ctx.target.credentials.password}@localhost:27017/${ctx.target.databaseName}?authSource=admin`,
+				"--archive",
+				...(opts.gzip ? ["--gzip"] : []),
+				"--drop",
+			],
+			data,
+			ctx.server,
+		);
+		if (result.code !== 0) throw new Error(result.stderr || result.stdout || "MongoDB import failed");
+	},
+
 	async ping(ctx: BackupContext): Promise<boolean> {
 		try {
 			const result = await dockerExec(

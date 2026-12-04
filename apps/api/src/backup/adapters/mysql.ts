@@ -32,6 +32,16 @@ export const mysqlAdapter: BackupAdapter = {
 		if (result.code !== 0) throw new Error(result.stderr || result.stdout || "MySQL restore failed");
 	},
 
+	async importDump(ctx: BackupContext, data: Readable): Promise<void> {
+		const result = await dockerExecWithStdin(
+			ctx.target.containerName,
+			["mysql", "-u", ctx.target.credentials.username, `-p${ctx.target.credentials.password}`, ctx.target.databaseName],
+			data,
+			ctx.server,
+		);
+		if (result.code !== 0) throw new Error(result.stderr || result.stdout || "MySQL import failed");
+	},
+
 	async ping(ctx: BackupContext): Promise<boolean> {
 		try {
 			const result = await dockerExec(

@@ -112,3 +112,22 @@ Notes:
   (`sslmode=direct`) announce the hostname immediately.
 - Every new connection is checked against the database status, the Public Access toggle, and the optional IP allowlist before any bytes are forwarded.
 
+## Importing an existing dump
+
+Backups and restore work with dumps Dequel created. To move data from somewhere else — a previous host, an external CI export, or a hand-written SQL script — open the database and use the **Import** tab. Three sources are supported:
+
+1. **Upload a file.** Drop or choose a dump file: SQL text, a PostgreSQL custom-format dump (`pg_dump -Fc`), a `mongodump` archive (plain or gzip), or an RDB file for Redis, Dragonfly, and KeyDB.
+2. **Fetch from a URL.** Give an `http(s)` URL to the dump. Dequel downloads it on the spot; only public hosts are allowed, and redirects are re-checked against the same rule.
+3. **Paste a dump.** Paste SQL or a script directly into the panel for small dumps and seed data.
+
+The dump streams straight into the engine's own restore client (`psql`, `pg_restore`, `mysql`, `mariadb`, `mongorestore`, `redis-cli`, or `clickhouse-client`), and every import is recorded in the import history on the same tab with its status, size, and any error.
+
+Behavior to expect:
+
+- **Imports replace existing data.** PostgreSQL is dropped and recreated before the dump runs; MongoDB runs with `--drop`; the Redis family swaps the RDB file and restarts the container, so the restored dataset is exactly the dump's content.
+- **gzip uploads are decompressed automatically** (except MongoDB archives, which are passed to `mongorestore` with `--gzip`).
+- **PostgreSQL dumps are auto-detected:** custom-format files go through `pg_restore`, plain SQL through `psql`.
+- **For the Redis family, text is also accepted:** anything that does not start with the RDB magic is treated as command input and replayed through the engine's CLI.
+- **Size limit:** uploads and fetched dumps are capped at 512 MB.
+- **Placement:** imports run on the node that owns the database. Agent-mode nodes do not support imports; the panel refuses with a clear error. SSH nodes stream through the same transport used for backups.
+

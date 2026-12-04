@@ -2,6 +2,7 @@ import type {
 	BackupJob,
 	BackupStorageSettingsData,
 	Database,
+	DatabaseImport,
 	QueryExecResult,
 	RestoreTestRecord,
 	TableInfo,
@@ -71,6 +72,22 @@ export const queryDatabase = (id: string, query: string) =>
 		method: "POST",
 		body: JSON.stringify({ query }),
 	});
+
+export const listDatabaseImports = (id: string) => apiFetch<DatabaseImport[]>(`/databases/${id}/imports`);
+export const importDatabaseDump = (id: string, source: { url?: string; text?: string }) =>
+	apiFetch<DatabaseImport>(`/databases/${id}/import`, {
+		method: "POST",
+		body: JSON.stringify(source),
+	});
+export const importDatabaseDumpFile = async (id: string, file: File) => {
+	const form = new FormData();
+	form.append("file", file);
+	const res = await apiFetch<DatabaseImport>(`/databases/${id}/import`, {
+		method: "POST",
+		body: form,
+	});
+	return res;
+};
 
 export const listBackups = () => apiFetch<BackupJob[]>("/backups");
 export const triggerBackup = (targetId = "internal") =>

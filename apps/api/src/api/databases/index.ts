@@ -1,13 +1,22 @@
 import { isIP } from "node:net";
 import { Elysia } from "elysia";
+import {
+	type ImportSource,
+	ImportValidationError,
+	resolveImportBuffer,
+	resolveImportUrl,
+	startDatabaseImport,
+} from "../../databases/import";
 import { validateDatabaseCreate } from "../../databases/validation";
 import {
 	createDatabase as createDbRecord,
 	deleteDatabase,
 	getDatabaseById,
+	getDatabaseImport,
 	getProjectById,
 	getServerById,
 	listAllDatabases,
+	listDatabaseImports,
 	listDatabases,
 	updateDatabaseSettings,
 	updateDatabaseStatus,
@@ -179,6 +188,51 @@ export const databasesRoutes = new Elysia()
 			externalReachable: null,
 			warning: null,
 		});
+	})
+	.get("/databases/:id/imports", async ({ params: { id }, set }) => {
+		const dbRecord = await findDatabase(id, set);
+		if (!dbRecord) return fail("Database not found");
+		return ok(await listDatabaseImports(id));
+	})
+	.post("/databases/:id/import", async ({ params: { id }, request, set }: any) => {
+		const dbRecord = await findDatabase(id, set);
+		if (!dbRecord) return fail("Database not found");
+		try {
+			const contentType = request.headers.get("content-type") ?? "";
+			let source: ImportSource;
+			if (contentType.includes("multipart/form-data")) {
+				const form = await request.formData();
+				const file = form.get("file");
+				if (!(file instanceof File)) {
+					set.status = 400;
+					return fail("file field is required for a dump upload");
+				}
+				if (file.size === 0) {
+					set.status = 400;
+					return fail("Dump file is empty");
+				}
+				source = resolveImportBuffer(Buffer.from(await file.arrayBuffer()), "upload", file.name || "dump");
+			} else {
+				const body = await request.json().catch(() => null);
+				if (typeof body?.url === "string" && body.url.trim()) {
+					source = await resolveImportUrl(body.url.trim());
+				} else if (typeof body?.text === "string" && body.text.trim()) {
+					source = resolveImportBuffer(Buffer.from(body.text, "utf8"), "text", body.filename ?? null);
+				} else {
+					set.status = 400;
+					return fail("Provide a multipart file, or JSON with url or text");
+				}
+			}
+			const importId = await startDatabaseImport(dbRecord, source);
+			set.status = 201;
+			return created(await getDatabaseImport(importId));
+		} catch (err) {
+			if (err instanceof ImportValidationError) {
+				set.status = err.status;
+				return fail(err.message);
+			}
+			throw err;
+		}
 	})
 	.post("/databases/:id/start", async ({ params: { id }, set }) => {
 		const dbRecord = await findDatabase(id, set);

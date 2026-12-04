@@ -48,6 +48,20 @@ export interface Database {
 	updatedAt: string;
 }
 
+export type DatabaseImportStatus = "pending" | "running" | "completed" | "failed";
+
+export interface DatabaseImport {
+	id: string;
+	databaseId: string;
+	sourceType: "upload" | "url" | "text";
+	filename: string | null;
+	sizeBytes: number | null;
+	status: DatabaseImportStatus;
+	error: string | null;
+	createdAt: string;
+	completedAt: string | null;
+}
+
 export interface CreateDatabaseInput {
 	projectId?: string | null;
 	serverId?: string | null;

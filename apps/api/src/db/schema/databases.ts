@@ -80,6 +80,26 @@ export const backups = pgTable(
 	],
 );
 
+export const databaseImports = pgTable(
+	"database_imports",
+	{
+		id: text().primaryKey(),
+		databaseId: text("database_id").notNull(),
+		sourceType: text("source_type").notNull(),
+		filename: text(),
+		sizeBytes: bigint("size_bytes", { mode: "number" }),
+		status: text().notNull().default("pending"),
+		error: text(),
+		createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+		completedAt: timestamp("completed_at", { withTimezone: true }),
+	},
+	(table) => [
+		foreignKey({ columns: [table.databaseId], foreignColumns: [databases.id], onDelete: "cascade" }),
+		index("idx_database_imports_database").on(table.databaseId),
+		index("idx_database_imports_created").on(table.createdAt),
+	],
+);
+
 export const backupStorageSettings = pgTable("backup_storage_settings", {
 	id: text().primaryKey(),
 	type: text().notNull().default("local"),
