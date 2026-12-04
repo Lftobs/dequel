@@ -132,84 +132,84 @@
       "idx": 18,
       "version": "7",
       "when": 1793300000000,
-      "tag": "0042_wave2_environments",
+      "tag": "0042_environments",
       "breakpoints": true
     },
     {
       "idx": 19,
       "version": "7",
       "when": 1795743092407,
-      "tag": "0043_wave2_drop_legacy_environment",
+      "tag": "0043_drop_legacy_environment",
       "breakpoints": true
     },
     {
       "idx": 20,
       "version": "7",
       "when": 1795829492407,
-      "tag": "0044_wave2_teams",
+      "tag": "0044_teams",
       "breakpoints": true
     },
     {
       "idx": 21,
       "version": "7",
       "when": 1795915892407,
-      "tag": "0045_wave2_totp",
+      "tag": "0045_totp",
       "breakpoints": true
     },
     {
       "idx": 22,
       "version": "7",
       "when": 1796002292407,
-      "tag": "0046_wave2_oauth",
+      "tag": "0046_oauth",
       "breakpoints": true
     },
     {
       "idx": 24,
       "version": "7",
       "when": 1796088692407,
-      "tag": "0048_wave2_scheduled_tasks",
+      "tag": "0048_scheduled_tasks",
       "breakpoints": true
     },
     {
       "idx": 25,
       "version": "7",
       "when": 1796175092407,
-      "tag": "0049_wave2_mounts",
+      "tag": "0049_mounts",
       "breakpoints": true
     },
     {
       "idx": 26,
       "version": "7",
       "when": 1796261492407,
-      "tag": "0050_wave2_log_drains",
+      "tag": "0050_log_drains",
       "breakpoints": true
     },
     {
       "idx": 27,
       "version": "7",
       "when": 1796347892407,
-      "tag": "0051_wave2_git_controls",
+      "tag": "0051_git_controls",
       "breakpoints": true
     },
     {
       "idx": 28,
       "version": "7",
       "when": 1796434292407,
-      "tag": "0052_wave2_build_controls",
+      "tag": "0052_build_controls",
       "breakpoints": true
     },
     {
       "idx": 29,
       "version": "7",
       "when": 1796520692407,
-      "tag": "0053_wave2_compose_advanced",
+      "tag": "0053_compose_advanced",
       "breakpoints": true
     },
     {
       "idx": 30,
       "version": "7",
       "when": 1796542000000,
-      "tag": "0054_wave2_database_import",
+      "tag": "0054_database_import",
       "breakpoints": true
     }
   ]
