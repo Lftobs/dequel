@@ -1,6 +1,6 @@
 import type { Readable } from "node:stream";
 import { dockerExec, dockerExecStream, dockerExecWithStdin } from "../../utils/docker-run";
-import type { BackupAdapter, BackupContext } from "../adapter";
+import type { BackupAdapter, BackupContext, ImportDumpOptions } from "../adapter";
 
 export const mongoAdapter: BackupAdapter = {
 	engine: "mongodb",
@@ -19,7 +19,7 @@ export const mongoAdapter: BackupAdapter = {
 	},
 
 	async restore(ctx: BackupContext, data: Readable): Promise<void> {
-		await dockerExecWithStdin(
+		const result = await dockerExecWithStdin(
 			ctx.target.containerName,
 			[
 				"mongorestore",
@@ -31,6 +31,7 @@ export const mongoAdapter: BackupAdapter = {
 			data,
 			ctx.server,
 		);
+		if (result.code !== 0) throw new Error(result.stderr || result.stdout || "MongoDB restore failed");
 	},
 
 	async ping(ctx: BackupContext): Promise<boolean> {

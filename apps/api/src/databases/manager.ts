@@ -1,4 +1,4 @@
-import { getDb } from "../db/db-provider";
+import { getAdapter } from "../backup/adapters";
 import {
 	deleteDatabase,
 	getDatabaseById,
@@ -25,10 +25,29 @@ export const resolveDbImage = (type: string, versionInput?: string | null): stri
 		const ver = versionInput || "8.4";
 		return `mysql:${ver}`;
 	}
+	if (type === "mariadb") {
+		const ver = versionInput || "11.4";
+		return `mariadb:${ver}`;
+	}
 	if (type === "redis") {
 		const ver = versionInput || "8.0";
 		const tag = ver.includes("alpine") || ver === "latest" ? ver : `${ver}-alpine`;
 		return `redis:${tag}`;
+	}
+	if (type === "dragonfly") {
+		const ver = versionInput || "latest";
+		const tag = ver === "latest" || /^\d/.test(ver) ? (ver === "latest" ? "latest" : `v${ver}`) : ver;
+		return `docker.dragonflydb.io/dragonflydb/dragonfly:${tag}`;
+	}
+	if (type === "keydb") {
+		const ver = versionInput || "latest";
+		if (ver === "latest") return "eqalpha/keydb:alpine";
+		const match = ver.match(/^(\d+(?:\.\d+)*)/);
+		return match ? `eqalpha/keydb:alpine_x86_64_v${match[1]}` : `eqalpha/keydb:${ver}`;
+	}
+	if (type === "clickhouse") {
+		const ver = versionInput || "24.8";
+		return `clickhouse/clickhouse-server:${ver}`;
 	}
 	if (type === "mongodb") {
 		const ver = versionInput || "8.0";
@@ -65,10 +84,30 @@ const ENGINE_RUNTIME_CONFIGS: Record<DatabaseType, (dbRecord: Database) => Engin
 		],
 		extraCmdArgs: [],
 	}),
+	mariadb: (dbRecord) => ({
+		volumeTarget: "/var/lib/mysql",
+		envVars: [
+			`MARIADB_ROOT_PASSWORD=${dbRecord.password}`,
+			`MARIADB_DATABASE=${dbRecord.databaseName}`,
+			`MARIADB_USER=${dbRecord.username}`,
+			`MARIADB_PASSWORD=${dbRecord.password}`,
+		],
+		extraCmdArgs: [],
+	}),
 	redis: (dbRecord) => ({
 		volumeTarget: "/data",
 		envVars: [],
 		extraCmdArgs: ["redis-server", "--requirepass", dbRecord.password],
+	}),
+	dragonfly: (dbRecord) => ({
+		volumeTarget: "/data",
+		envVars: [],
+		extraCmdArgs: ["--requirepass", dbRecord.password, "--df_snapshot_format=false", "--dbfilename", "dump.rdb"],
+	}),
+	keydb: (dbRecord) => ({
+		volumeTarget: "/data",
+		envVars: [],
+		extraCmdArgs: ["keydb-server", "--requirepass", dbRecord.password],
 	}),
 	mongodb: (dbRecord) => ({
 		volumeTarget: "/data/db",
@@ -79,12 +118,34 @@ const ENGINE_RUNTIME_CONFIGS: Record<DatabaseType, (dbRecord: Database) => Engin
 		],
 		extraCmdArgs: [],
 	}),
+	clickhouse: (dbRecord) => ({
+		volumeTarget: "/var/lib/clickhouse",
+		envVars: [`CLICKHOUSE_USER=${dbRecord.username}`, `CLICKHOUSE_PASSWORD=${dbRecord.password}`],
+		extraCmdArgs: [],
+	}),
 };
 
 const resolveEngineConfig = (dbRecord: Database): EngineRuntimeConfig => {
 	const resolver = ENGINE_RUNTIME_CONFIGS[dbRecord.type];
 	if (!resolver) throw new Error(`Unsupported database type: ${dbRecord.type}`);
 	return resolver(dbRecord);
+};
+
+const prepareEngine = async (dbRecord: Database, containerName: string, server: Server | null): Promise<void> => {
+	const adapter = getAdapter(dbRecord.type);
+	if (!adapter.prepare) return;
+	await adapter.prepare({
+		target: {
+			id: dbRecord.id,
+			type: "managed",
+			engine: dbRecord.type,
+			containerName,
+			databaseName: dbRecord.databaseName,
+			serverId: dbRecord.serverId,
+			credentials: { username: dbRecord.username, password: dbRecord.password },
+		},
+		server,
+	});
 };
 
 const provisionInFlight = new Map<string, Promise<void>>();
@@ -169,6 +230,7 @@ const runProvision = async (dbRecord: Database): Promise<void> => {
 			try {
 				const status = await dockerRun(dockerBin, ["inspect", "-f", "{{.State.Status}}", containerName], server);
 				if (status.trim() === "running") {
+					await prepareEngine(dbRecord, containerName, server);
 					await updateDatabaseRuntime(dbRecord.id, { externalPort, proxyContainerName });
 					await updateDatabaseStatus(dbRecord.id, "running", containerName);
 					return;

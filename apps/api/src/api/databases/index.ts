@@ -15,11 +15,14 @@ import {
 import { loadCaddyCert } from "../../tunnels/cert-store";
 import type { Database } from "../../types";
 import { config } from "../../utils/config";
-import { removeDbGatewayRoute, syncDbGatewayRoute } from "../../utils/db-caddy-route";
+import { DB_GATEWAY_EXCLUDED_TYPES, removeDbGatewayRoute, syncDbGatewayRoute } from "../../utils/db-caddy-route";
 import { resolveServerIp } from "../../utils/dns";
 import { probeTcp } from "../../utils/tcp-probe";
 import { created, fail, ok } from "../response";
 import { executeDatabaseQuery, getDatabaseTables } from "./query";
+
+const REDIS_FAMILY_TYPES = new Set(["redis", "dragonfly", "keydb"]);
+const isRedisFamily = (type: string): boolean => REDIS_FAMILY_TYPES.has(type);
 
 const sanitizeDatabase = <T extends { password: string; connectionString: string }>(database: T) => ({
 	...database,
@@ -125,7 +128,7 @@ export const databasesRoutes = new Elysia()
 		const gatewayHost =
 			dbRecord.publicAccess &&
 			dbRecord.status === "running" &&
-			dbRecord.type !== "mysql" &&
+			!DB_GATEWAY_EXCLUDED_TYPES.has(dbRecord.type) &&
 			baseDomain &&
 			baseDomain !== "localhost"
 				? `${dbRecord.internalHost}.${baseDomain}`
@@ -306,9 +309,15 @@ export const databasesRoutes = new Elysia()
 	});
 
 const buildConnectionString = (dbRecord: DatabaseRecord, host: string, port: number) => {
-	if (dbRecord.type === "redis") return `redis://:${dbRecord.password}@${host}:${port}`;
+	if (isRedisFamily(dbRecord.type)) return `redis://:${dbRecord.password}@${host}:${port}`;
 	if (dbRecord.type === "mongodb") {
 		return `mongodb://${dbRecord.username}:${dbRecord.password}@${host}:${port}/${dbRecord.databaseName}?authSource=admin`;
+	}
+	if (dbRecord.type === "mariadb") {
+		return `mariadb://${dbRecord.username}:${dbRecord.password}@${host}:${port}/${dbRecord.databaseName}`;
+	}
+	if (dbRecord.type === "clickhouse") {
+		return `clickhouse://${dbRecord.username}:${dbRecord.password}@${host}:${port}/${dbRecord.databaseName}`;
 	}
 	const protocol = dbRecord.type === "mysql" ? "mysql" : "postgresql";
 	return `${protocol}://${dbRecord.username}:${dbRecord.password}@${host}:${port}/${dbRecord.databaseName}`;
@@ -317,7 +326,7 @@ const buildConnectionString = (dbRecord: DatabaseRecord, host: string, port: num
 const buildGatewayConnectionString = (dbRecord: DatabaseRecord, host: string, hasRealCert: boolean) => {
 	const auth = `${dbRecord.username}:${dbRecord.password}`;
 	const path = `/${dbRecord.databaseName}`;
-	if (dbRecord.type === "redis") return `rediss://:${dbRecord.password}@${host}:443`;
+	if (isRedisFamily(dbRecord.type)) return `rediss://:${dbRecord.password}@${host}:443`;
 	if (dbRecord.type === "mongodb") {
 		const tls = hasRealCert ? "tls=true" : "tls=true&tlsAllowInvalidCertificates=true";
 		return `mongodb://${auth}@${host}:443${path}?authSource=admin&${tls}`;

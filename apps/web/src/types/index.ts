@@ -6,7 +6,15 @@ export * from "./identity";
 export type DeploymentStatus = "pending" | "building" | "deploying" | "running" | "failed" | "inactive";
 export type SourceType = "git" | "upload" | "image" | "compose";
 export type LogStage = "build" | "deploy" | "system";
-export type DatabaseType = "postgresql" | "mysql" | "redis" | "mongodb";
+export type DatabaseType =
+	| "postgresql"
+	| "mysql"
+	| "mariadb"
+	| "redis"
+	| "dragonfly"
+	| "keydb"
+	| "mongodb"
+	| "clickhouse";
 export type DatabaseStatus =
 	| "provisioning"
 	| "running"

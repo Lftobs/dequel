@@ -1,7 +1,16 @@
 import { isIP } from "node:net";
 import type { CreateDatabaseInput, DatabaseType } from "../types";
 
-const DATABASE_TYPES: DatabaseType[] = ["postgresql", "mysql", "redis", "mongodb"];
+const DATABASE_TYPES: DatabaseType[] = [
+	"postgresql",
+	"mysql",
+	"mariadb",
+	"redis",
+	"dragonfly",
+	"keydb",
+	"mongodb",
+	"clickhouse",
+];
 const MAX_ALLOWED_CIDRS = 20;
 const MAX_CIDR_LENGTH = 64;
 
@@ -27,7 +36,10 @@ export const validateDatabaseCreate = (
 		return { ok: false, error: "name is required and must be at most 80 characters" };
 	}
 	if (!body.type || !DATABASE_TYPES.includes(body.type as DatabaseType)) {
-		return { ok: false, error: "type must be postgresql, mysql, redis, or mongodb" };
+		return {
+			ok: false,
+			error: "type must be postgresql, mysql, mariadb, redis, dragonfly, keydb, mongodb, or clickhouse",
+		};
 	}
 	if (body.version !== undefined && (typeof body.version !== "string" || !isSafeDatabaseVersion(body.version.trim()))) {
 		return { ok: false, error: "version must be a numeric image version or latest" };

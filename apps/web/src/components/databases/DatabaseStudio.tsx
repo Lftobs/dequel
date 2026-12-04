@@ -12,7 +12,7 @@ export function DatabaseStudio({ database }: DatabaseStudioProps) {
 		return <MongoStudio database={database} />;
 	}
 
-	if (database.type === "redis") {
+	if (database.type === "redis" || database.type === "dragonfly" || database.type === "keydb") {
 		return <RedisStudio database={database} />;
 	}
 

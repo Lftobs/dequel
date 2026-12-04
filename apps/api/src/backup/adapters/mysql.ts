@@ -23,12 +23,13 @@ export const mysqlAdapter: BackupAdapter = {
 	},
 
 	async restore(ctx: BackupContext, data: Readable): Promise<void> {
-		await dockerExecWithStdin(
+		const result = await dockerExecWithStdin(
 			ctx.target.containerName,
 			["mysql", "-u", ctx.target.credentials.username, `-p${ctx.target.credentials.password}`, ctx.target.databaseName],
 			data,
 			ctx.server,
 		);
+		if (result.code !== 0) throw new Error(result.stderr || result.stdout || "MySQL restore failed");
 	},
 
 	async ping(ctx: BackupContext): Promise<boolean> {

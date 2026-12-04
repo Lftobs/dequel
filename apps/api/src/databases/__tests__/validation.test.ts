@@ -1,7 +1,30 @@
 import { describe, expect, it } from "bun:test";
 import { isValidCidr, validateDatabaseCreate } from "../validation";
 
+const acceptsType = (type: string): boolean => {
+	const result = validateDatabaseCreate({ name: "orders", type, allowPublicAccessFromAnywhere: true });
+	if (!result.ok) throw new Error(`unexpected rejection for ${type}: ${result.error}`);
+	return result.ok;
+};
+
 describe("database input validation", () => {
+	it("accepts every supported engine type", () => {
+		expect(acceptsType("postgresql")).toBe(true);
+		expect(acceptsType("mysql")).toBe(true);
+		expect(acceptsType("mariadb")).toBe(true);
+		expect(acceptsType("redis")).toBe(true);
+		expect(acceptsType("dragonfly")).toBe(true);
+		expect(acceptsType("keydb")).toBe(true);
+		expect(acceptsType("mongodb")).toBe(true);
+		expect(acceptsType("clickhouse")).toBe(true);
+	});
+
+	it("rejects unsupported engine types", () => {
+		const result = validateDatabaseCreate({ name: "orders", type: "oracle" });
+		expect(result.ok).toBe(false);
+		expect(result.ok === false && result.error).toContain("type must be");
+	});
+
 	it("accepts public access with an IPv4 allowlist", () => {
 		const result = validateDatabaseCreate({
 			name: "orders",

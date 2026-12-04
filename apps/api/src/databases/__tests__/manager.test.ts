@@ -49,6 +49,17 @@ describe("database manager helpers", () => {
 		expect(() => resolveDbImage("sqlite")).toThrow("Unsupported database type: sqlite");
 	});
 
+	it("resolves new engine images", () => {
+		expect(resolveDbImage("mariadb")).toBe("mariadb:11.4");
+		expect(resolveDbImage("mariadb", "12.3")).toBe("mariadb:12.3");
+		expect(resolveDbImage("clickhouse")).toBe("clickhouse/clickhouse-server:24.8");
+		expect(resolveDbImage("clickhouse", "26.3")).toBe("clickhouse/clickhouse-server:26.3");
+		expect(resolveDbImage("dragonfly")).toBe("docker.dragonflydb.io/dragonflydb/dragonfly:latest");
+		expect(resolveDbImage("dragonfly", "1.27.1")).toBe("docker.dragonflydb.io/dragonflydb/dragonfly:v1.27.1");
+		expect(resolveDbImage("keydb")).toBe("eqalpha/keydb:alpine");
+		expect(resolveDbImage("keydb", "6.3.4")).toBe("eqalpha/keydb:alpine_x86_64_v6.3.4");
+	});
+
 	it("resolves mysql and redis images", () => {
 		expect(resolveDbImage("mysql", "8.4")).toBe("mysql:8.4");
 		expect(resolveDbImage("redis", "8.0")).toBe("redis:8.0-alpine");

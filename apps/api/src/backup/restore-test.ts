@@ -43,6 +43,14 @@ const scratchEnv = (engine: DatabaseType, username: string, password: string, da
 			`MYSQL_PASSWORD=${password}`,
 		];
 	}
+	if (engine === "mariadb") {
+		return [
+			`MARIADB_ROOT_PASSWORD=${password}`,
+			`MARIADB_DATABASE=${databaseName}`,
+			`MARIADB_USER=${username}`,
+			`MARIADB_PASSWORD=${password}`,
+		];
+	}
 	if (engine === "mongodb") {
 		return [
 			`MONGO_INITDB_ROOT_USERNAME=${username}`,
@@ -50,11 +58,18 @@ const scratchEnv = (engine: DatabaseType, username: string, password: string, da
 			`MONGO_INITDB_DATABASE=${databaseName}`,
 		];
 	}
+	if (engine === "clickhouse") {
+		return [`CLICKHOUSE_USER=${username}`, `CLICKHOUSE_PASSWORD=${password}`];
+	}
 	return [];
 };
 
 const scratchCommand = (engine: DatabaseType, password: string): string[] => {
 	if (engine === "redis") return ["redis-server", "--requirepass", password];
+	if (engine === "keydb") return ["keydb-server", "--requirepass", password];
+	if (engine === "dragonfly") {
+		return ["--requirepass", password, "--df_snapshot_format=false", "--dbfilename", "dump.rdb"];
+	}
 	return [];
 };
 
@@ -130,6 +145,8 @@ export const runRestoreTest = async (options: RestoreTestOptions) => {
 			await sleep(2_000);
 		}
 		if (!ready) throw new Error(`Scratch ${engine} container did not become ready`);
+
+		await adapter.prepare?.(ctx);
 
 		const storage = createStorage(await loadStorageConfig());
 		const compressed = await storage.download(job.storagePath);

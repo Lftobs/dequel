@@ -14,5 +14,7 @@ export interface BackupAdapter {
 
 	restore(ctx: BackupContext, data: Readable): Promise<void>;
 
+	prepare?(ctx: BackupContext): Promise<void>;
+
 	ping(ctx: BackupContext): Promise<boolean>;
 }

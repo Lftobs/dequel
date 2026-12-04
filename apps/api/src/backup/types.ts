@@ -1,6 +1,14 @@
 export const S3_BACKUP_PREFIX = "dequel-db-backup";
 
-export type DatabaseType = "postgresql" | "mysql" | "redis" | "mongodb";
+export type DatabaseType =
+	| "postgresql"
+	| "mysql"
+	| "mariadb"
+	| "redis"
+	| "dragonfly"
+	| "keydb"
+	| "mongodb"
+	| "clickhouse";
 
 export interface BackupTarget {
 	id: string;

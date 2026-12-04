@@ -28,6 +28,13 @@ export const DATABASE_ENGINES: DatabaseEngineInfo[] = [
 		description: "Popular open-source relational database",
 	},
 	{
+		type: "mariadb",
+		name: "MariaDB",
+		defaultVersion: "11.4",
+		versions: ["11.4", "11.8", "12.3", "13.1"],
+		description: "Drop-in MySQL-compatible database with a free license",
+	},
+	{
 		type: "redis",
 		name: "Redis",
 		defaultVersion: "7.4",
@@ -35,11 +42,32 @@ export const DATABASE_ENGINES: DatabaseEngineInfo[] = [
 		description: "Ultra-fast in-memory key-value data store & pub/sub cache",
 	},
 	{
+		type: "dragonfly",
+		name: "Dragonfly",
+		defaultVersion: "latest",
+		versions: ["latest", "1.27.1"],
+		description: "Redis-compatible datastore built for high-throughput workloads",
+	},
+	{
+		type: "keydb",
+		name: "KeyDB",
+		defaultVersion: "6.3.4",
+		versions: ["6.3.4", "6.3.3", "6.2.2"],
+		description: "Multithreaded Redis fork with active-active replication",
+	},
+	{
 		type: "mongodb",
 		name: "MongoDB",
 		defaultVersion: "8.0",
 		versions: ["6.0", "7.0", "8.0", "8.3"],
 		description: "Scalable document-oriented NoSQL database",
+	},
+	{
+		type: "clickhouse",
+		name: "ClickHouse",
+		defaultVersion: "24.8",
+		versions: ["24.8", "25.8", "26.3", "latest"],
+		description: "Column-oriented database for real-time analytics",
 	},
 ];
 

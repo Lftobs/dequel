@@ -13,6 +13,19 @@ Configure database versions through the provisioning dialog:
 
 - **PostgreSQL:** Supports `16-alpine` (Recommended), `15-alpine`, `14-alpine`, and `13-alpine`.
 - **MySQL:** Supports `8.0` (Recommended), `8.4`, and `5.7`.
+- **MariaDB:** Drop-in MySQL replacement. Supports `11.4` (Recommended), `11.8`, `12.3`, and `13.1`.
+- **Redis:** In-memory key-value store. Supports `7.4` (Recommended), `6.2`, `7.2`, and `8.x`.
+- **Dragonfly:** Redis-compatible datastore built for high-throughput workloads. Supports `latest` (Recommended) and pinned `1.27.1`.
+- **KeyDB:** Multithreaded Redis fork. Supports `6.3.4` (Recommended), `6.3.3`, and `6.2.2`.
+- **MongoDB:** Supports `6.0`, `7.0`, and `8.0` (Recommended).
+- **ClickHouse:** Column-oriented analytics database. Supports `24.8` (Recommended), `25.8`, `26.3`, and `latest`.
+
+Engine notes:
+
+- **MariaDB** uses the official `mariadb` image. Backups run `mariadb-dump` and restore through the `mariadb` client.
+- **Dragonfly** runs with plain RDB snapshots enabled (`--df_snapshot_format=false`), which is what makes backup restore and dump import work. Restores replace the dataset by swapping the RDB file and restarting the container.
+- **KeyDB** restores work the same way. Its RDB format is the Redis 6 fork's, so an RDB produced by Redis 8 cannot be imported into KeyDB.
+- **ClickHouse** connects on the native port 9000; the console runs `clickhouse-client`. Backups emit SQL text (`SHOW CREATE TABLE` plus `INSERT` batches) and restore executes it with `--multiquery`.
 
 ## Capacity Planning
 
@@ -39,9 +52,9 @@ To inject this secret into your container runtime, navigate to **Environment Var
 
 When **Public Access** is enabled, Dequel issues an external connection string that travels through the shared HTTPS port (443). The gateway reads the hostname from the TLS handshake and forwards the raw bytes to the database, so only ports 22, 80, and 443 ever need to be open — no per-database firewall rules, no random high ports.
 
-### How exposing works for PostgreSQL, MongoDB, and Redis
+### How exposing works for PostgreSQL, MongoDB, Redis, Dragonfly, and KeyDB
 
-PostgreSQL, MongoDB, and Redis all expose through the gateway the same way. To expose one of them:
+PostgreSQL, MongoDB, Redis, Dragonfly, and KeyDB all expose through the gateway the same way. To expose one of them:
 
 1. Open the database in the dashboard and turn on **Public Access**.
 2. Dequel writes a gateway route for `db-<id>.<your-domain>` and Caddy automatically provisions a Let's Encrypt certificate for that hostname. This takes seconds and renews on its own.
@@ -69,9 +82,9 @@ Exposed databases receive strings that require TLS:
 
 If **Public Access** is disabled, no external endpoint is issued — the database only receives its internal cluster string.
 
-### MySQL — direct port instead
+### MySQL, MariaDB, and ClickHouse — direct port instead
 
-MySQL is the one exception. Its wire protocol sends a server greeting before the client says anything, so there is no client-announced hostname for the gateway to route on. Exposed MySQL databases therefore keep the direct port path: Dequel publishes a random port on the database's own server, and the credentials panel shows the endpoint (`<server-ip>:<random-port>`) along with a warning while the port is still blocked. Open that port in your server's firewall or security group, or use the dashboard SQL console instead.
+MySQL, MariaDB, and ClickHouse are the exceptions. The MySQL and MariaDB wire protocols send a server greeting before the client says anything, so there is no client-announced hostname for the gateway to route on. ClickHouse's native protocol behaves the same way. Exposed databases on these engines keep the direct port path: Dequel publishes a random port on the database's own server, and the credentials panel shows the endpoint (`<server-ip>:<random-port>`) along with a warning while the port is still blocked. Open that port in your server's firewall or security group, or use the dashboard console instead.
 
 Notes:
 

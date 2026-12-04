@@ -17,9 +17,11 @@ export interface DbRouteOpts {
 
 const gatewayBaseDomain = (opts?: DbRouteOpts): string => opts?.baseDomain ?? config.caddyBaseDomain;
 
+export const DB_GATEWAY_EXCLUDED_TYPES = new Set(["mysql", "mariadb", "clickhouse"]);
+
 export const dbGatewayEligible = (db: DbRouteRecord, opts?: DbRouteOpts): boolean => {
 	const base = gatewayBaseDomain(opts);
-	return db.publicAccess && db.type !== "mysql" && Boolean(base) && base !== "localhost";
+	return db.publicAccess && !DB_GATEWAY_EXCLUDED_TYPES.has(db.type) && Boolean(base) && base !== "localhost";
 };
 
 export const dbGatewayHost = (db: DbRouteRecord, opts?: DbRouteOpts): string =>

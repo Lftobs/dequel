@@ -1,4 +1,12 @@
-export type DatabaseType = "postgresql" | "mysql" | "redis" | "mongodb";
+export type DatabaseType =
+	| "postgresql"
+	| "mysql"
+	| "mariadb"
+	| "redis"
+	| "dragonfly"
+	| "keydb"
+	| "mongodb"
+	| "clickhouse";
 export type DatabaseStatus =
 	| "provisioning"
 	| "running"

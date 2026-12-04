@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { desc, eq } from "drizzle-orm";
-import type { CreateDatabaseInput, Database, DatabaseStatus } from "../../types";
+import type { CreateDatabaseInput, Database, DatabaseStatus, DatabaseType } from "../../types";
 import { config } from "../../utils/config";
 import { decryptValue, encryptValue } from "../../utils/crypto";
 import { getDb } from "../db-provider";
@@ -15,7 +15,7 @@ export const buildConnectionString = (
 	port: number,
 	databaseName: string,
 ): string => {
-	if (type === "redis") {
+	if (type === "redis" || type === "dragonfly" || type === "keydb") {
 		return password ? `redis://:${password}@${host}:${port}` : `redis://${host}:${port}`;
 	}
 	if (type === "mongodb") {
@@ -25,6 +25,14 @@ export const buildConnectionString = (
 	if (type === "mysql") {
 		const auth = password ? `${username}:${password}@` : `${username}@`;
 		return `mysql://${auth}${host}:${port}/${databaseName}`;
+	}
+	if (type === "mariadb") {
+		const auth = password ? `${username}:${password}@` : `${username}@`;
+		return `mariadb://${auth}${host}:${port}/${databaseName}`;
+	}
+	if (type === "clickhouse") {
+		const auth = password ? `${username}:${password}@` : `${username}@`;
+		return `clickhouse://${auth}${host}:${port}/${databaseName}`;
 	}
 	const auth = password ? `${username}:${password}@` : `${username}@`;
 	return `postgresql://${auth}${host}:${port}/${databaseName}`;
@@ -92,6 +100,14 @@ const mapDatabase = (row: typeof databases.$inferSelect): Database => {
 	};
 };
 
+export const internalPortFor = (type: DatabaseType): number => {
+	if (type === "redis" || type === "dragonfly" || type === "keydb") return 6379;
+	if (type === "mongodb") return 27017;
+	if (type === "mysql" || type === "mariadb") return 3306;
+	if (type === "clickhouse") return 9000;
+	return 5432;
+};
+
 export const createDatabase = async (input: CreateDatabaseInput): Promise<Database> => {
 	const id = randomUUID();
 	const timestamp = now();
@@ -101,8 +117,7 @@ export const createDatabase = async (input: CreateDatabaseInput): Promise<Databa
 	const password = randomUUID().replace(/-/g, "").slice(0, 24);
 	const encPassword = encryptValue(password, config.envEncryptionKey);
 	const internalHost = `db-${id.slice(0, 8)}`;
-	const internalPort =
-		input.type === "redis" ? 6379 : input.type === "mongodb" ? 27017 : input.type === "mysql" ? 3306 : 5432;
+	const internalPort = internalPortFor(input.type);
 
 	const storedConnStr = buildConnectionString(input.type, username, "***", internalHost, internalPort, dbName);
 	const db = await getDb();

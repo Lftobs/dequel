@@ -83,6 +83,29 @@ export function SQLiteLogo({ className = "h-4 w-4", size, ...props }: LogoProps)
 	);
 }
 
+export function DragonflyLogo({ className = "h-4 w-4", size, ...props }: LogoProps) {
+	return (
+		<svg viewBox="0 0 128 128" className={className} width={size} height={size} {...props}>
+			<title>Dragonfly</title>
+			<path fill="#9B4F9B" d="M64 4C30.9 4 4 30.9 4 64s26.9 60 60 60 60-26.9 60-60S97.1 4 64 4z" />
+			<path fill="#FFFFFF" d="M40 36h14l16 28-16 28H40l16-28L40 36zm36 0h12l14 28-14 28H76l14-28L76 36z" />
+		</svg>
+	);
+}
+
+export function KeyDBLogo({ className = "h-4 w-4", size, ...props }: LogoProps) {
+	return (
+		<svg viewBox="0 0 128 128" className={className} width={size} height={size} {...props}>
+			<title>KeyDB</title>
+			<path fill="#2563EB" d="M64 4C30.9 4 4 30.9 4 64s26.9 60 60 60 60-26.9 60-60S97.1 4 64 4z" />
+			<path
+				fill="#FFFFFF"
+				d="M58 30h12v26l18-10 6 10-18 10 18 10-6 11-18-10v26H58V74l-18 10-6-11 18-10-18-10 6-10 18 10V30z"
+			/>
+		</svg>
+	);
+}
+
 export function getDatabaseLogo(engine: string, className = "h-4 w-4"): React.ReactNode {
 	const engineLower = engine.toLowerCase();
 	if (engineLower.includes("postgre") || engineLower.includes("postgres") || engineLower === "pg") {
@@ -102,6 +125,12 @@ export function getDatabaseLogo(engine: string, className = "h-4 w-4"): React.Re
 	}
 	if (engineLower.includes("clickhouse")) {
 		return <ClickHouseLogo className={className} />;
+	}
+	if (engineLower.includes("dragonfly")) {
+		return <DragonflyLogo className={className} />;
+	}
+	if (engineLower.includes("keydb")) {
+		return <KeyDBLogo className={className} />;
 	}
 	if (engineLower.includes("sqlite") || engineLower.includes("libsql")) {
 		return <SQLiteLogo className={className} />;

@@ -39,12 +39,13 @@ const restoreDump = async (ctx: BackupContext, data: Readable): Promise<void> =>
 	const { header, stream } = await peekHeader(data, 5);
 	const isCustom = header.toString("utf8", 0, 5) === "PGDMP";
 	await recreatePostgresDatabase(ctx);
-	await dockerExecWithStdin(
+	const result = await dockerExecWithStdin(
 		ctx.target.containerName,
 		isCustom ? pgRestoreArgs(ctx) : psqlArgs(ctx),
 		stream,
 		ctx.server,
 	);
+	if (result.code !== 0) throw new Error(result.stderr || result.stdout || "PostgreSQL restore failed");
 };
 
 export const postgresAdapter: BackupAdapter = {

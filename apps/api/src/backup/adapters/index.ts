@@ -1,15 +1,21 @@
 import type { BackupAdapter } from "../adapter";
 import type { DatabaseType } from "../types";
+import { clickhouseAdapter } from "./clickhouse";
+import { mariadbAdapter } from "./mariadb";
 import { mongoAdapter } from "./mongodb";
 import { mysqlAdapter } from "./mysql";
 import { postgresAdapter } from "./postgres";
-import { redisAdapter } from "./redis";
+import { createRedisFamilyAdapter } from "./redis-family";
 
 const adapters: Record<DatabaseType, BackupAdapter> = {
 	postgresql: postgresAdapter,
 	mysql: mysqlAdapter,
-	redis: redisAdapter,
+	mariadb: mariadbAdapter,
+	redis: createRedisFamilyAdapter({ engine: "redis", clientBin: "redis-cli" }),
+	dragonfly: createRedisFamilyAdapter({ engine: "dragonfly", clientBin: "redis-cli" }),
+	keydb: createRedisFamilyAdapter({ engine: "keydb", clientBin: "keydb-cli" }),
 	mongodb: mongoAdapter,
+	clickhouse: clickhouseAdapter,
 };
 
 export function getAdapter(engine: DatabaseType): BackupAdapter {
