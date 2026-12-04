@@ -4,12 +4,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { drizzle } from "drizzle-orm/node-postgres";
 import type { Pool } from "pg";
-import type { EnvironmentVariable } from "../../types";
 import { setDbProvider } from "../../db/db-provider";
+import { listEnvironmentVariables, listEnvironmentVariablesForDeploy } from "../../db/repo/env-vars";
+import { getOrCreateProductionEnvironment } from "../../db/repo/environments";
 import * as schema from "../../db/schema";
 import { createTestPool, truncateAllTables } from "../../db/test-helper";
-import { getOrCreateProductionEnvironment } from "../../db/repo/environments";
-import { listEnvironmentVariables, listEnvironmentVariablesForDeploy } from "../../db/repo/env-vars";
+import type { EnvironmentVariable } from "../../types";
 import {
 	ensureComposeVariables,
 	findMissingRequired,
@@ -120,7 +120,7 @@ describe("findMissingRequired", () => {
 
 describe("parseComposeBuildServices", () => {
 	test("returns services that declare a build section", async () => {
-		const dir = await mkdtemp(join(tmpdir(), "dequel-compose-"));
+		const dir = await mkdtemp(join(tmpdir(), "dequl-compose-"));
 		try {
 			const file = join(dir, "docker-compose.yml");
 			await writeFile(file, "services:\n  web:\n    build: .\n  worker:\n    image: busybox\n", "utf8");
@@ -132,7 +132,7 @@ describe("parseComposeBuildServices", () => {
 });
 
 const setupWorkspace = async (text: string): Promise<string> => {
-	const dir = await mkdtemp(join(tmpdir(), "dequel-preflight-"));
+	const dir = await mkdtemp(join(tmpdir(), "dequl-preflight-"));
 	await writeFile(join(dir, "docker-compose.yml"), text, "utf8");
 	return dir;
 };

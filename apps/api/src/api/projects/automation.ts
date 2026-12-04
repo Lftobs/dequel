@@ -9,8 +9,9 @@ import {
 	resolveAccess,
 	resolveRequestedEnvironmentId,
 } from "../../db/repo";
-import { isInstanceAdmin, guardProjectAccess, sessionUser } from "../../utils/access";
+import { guardProjectAccess, isInstanceAdmin, sessionUser } from "../../utils/access";
 import { resolveDefaultServerId } from "../../utils/server-default";
+import { auditRequest } from "../audit";
 import { created, fail, ok } from "../response";
 
 interface TriggerDeployOptions {
@@ -82,6 +83,11 @@ export const projectAutomationRoutes = new Elysia()
 			set.status = 404;
 			return fail("Project not found");
 		}
+		await auditRequest(request, {
+			action: "project.webhook_token_regenerated",
+			resourceType: "project",
+			resourceId: id,
+		});
 		return ok({ token }, "Deploy webhook token regenerated");
 	})
 	.post("/projects/by-tag/:tag/deploy", async ({ params: { tag }, body, request, set }: any) => {
@@ -113,9 +119,14 @@ export const projectAutomationRoutes = new Elysia()
 				failures.push({ projectId: project.id, error: error instanceof Error ? error.message : String(error) });
 			}
 		}
+		await auditRequest(request, {
+			action: "deployment.triggered_by_tag",
+			resourceType: "project",
+			details: { tag: String(tag).toLowerCase(), triggered: deployments.length, failed: failures.length },
+		});
 		return created({ deployments, failures }, `Triggered ${deployments.length} deployment(s)`);
 	})
-	.post("/webhooks/deploy/:token", async ({ params: { token }, body, set }: any) => {
+	.post("/webhooks/deploy/:token", async ({ params: { token }, body, request, set }) => {
 		const project = await getProjectByDeployWebhookToken(token);
 		if (!project) {
 			set.status = 404;
@@ -123,6 +134,16 @@ export const projectAutomationRoutes = new Elysia()
 		}
 		try {
 			const deployment = await triggerProjectDeploy(project.id, readEnvironmentInput(body));
+			await auditRequest(
+				request,
+				{
+					action: "deployment.triggered",
+					resourceType: "deployment",
+					resourceId: deployment.id,
+					details: { projectId: project.id, via: "webhook" },
+				},
+				{ type: "webhook", id: "deploy-webhook" },
+			);
 			return created({ deployment }, "Deployment triggered");
 		} catch (error) {
 			set.status = 400;

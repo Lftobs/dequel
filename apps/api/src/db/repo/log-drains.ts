@@ -16,7 +16,7 @@ import { formatTimestamp, getRowsAffected, isUniqueViolation, now } from "./help
 const MAX_DELIVERY_HISTORY = 100;
 const MIN_BATCH_SECONDS = 5;
 const MAX_BATCH_SECONDS = 300;
-const RESERVED_HEADER_KEYS = new Set(["content-type", "x-dequel-signature"]);
+const RESERVED_HEADER_KEYS = new Set(["content-type", "x-dequl-signature"]);
 const HEADER_NAME_PATTERN = /^[A-Za-z0-9!#$%&'*+\-.^_`|~]+$/;
 
 export class LogDrainValidationError extends Error {

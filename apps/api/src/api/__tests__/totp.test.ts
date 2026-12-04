@@ -10,7 +10,7 @@ const run = () =>
 		timeout: 180000,
 		env: {
 			...process.env,
-			TEST_DATABASE_URL: process.env.TEST_DATABASE_URL ?? "postgresql://dequel:dequel@localhost:5433/dequel",
+			TEST_DATABASE_URL: process.env.TEST_DATABASE_URL ?? "postgresql://dequl:dequl@localhost:5433/dequl",
 		},
 	});
 
@@ -36,7 +36,7 @@ describe("totp two-factor auth", () => {
 		expect(r.setup.status).toBe(200);
 		expect(r.setup.secretFormat).toBe(true);
 		expect(r.setup.otpauthUri).toContain("otpauth://totp/");
-		expect(r.setup.otpauthUri).toContain("issuer=Dequel");
+		expect(r.setup.otpauthUri).toContain("issuer=Dequl");
 		expect(r.setup.otpauthUri).toContain("totpdev");
 		expect(r.setup.secretAtRest).toBe(true);
 		expect(r.setup.secretDecrypts).toBe(true);

@@ -280,8 +280,8 @@ try {
 	results.firstCallback = {
 		status: firstCallback.status,
 		location: firstCallback.headers.get("location"),
-		sessionCookie: firstCookie.includes("dequel_session="),
-		refreshCookie: firstCookie.includes("dequel_refresh="),
+		sessionCookie: firstCookie.includes("dequl_session="),
+		refreshCookie: firstCookie.includes("dequl_refresh="),
 		stateCookieCleared: cookieStateCleared(firstCookie),
 		user: {
 			username: linked?.username,
@@ -309,7 +309,7 @@ try {
 	const relinked = await pool.query("SELECT count(*)::int AS n FROM users WHERE oauth_provider = $1", [gh.id]);
 	results.secondCallback = {
 		status: secondCallback.status,
-		sessionCookie: (secondCallback.headers.get("set-cookie") ?? "").includes("dequel_session="),
+		sessionCookie: (secondCallback.headers.get("set-cookie") ?? "").includes("dequl_session="),
 		noDuplicate: relinked.rows[0].n === 1,
 	};
 
@@ -319,9 +319,9 @@ try {
 	const missingCode = await callback(gh.id, "", mismatchStart.state, mismatchStart.cookieValue);
 	results.stateGuards = {
 		mismatchLocation: mismatched.headers.get("location"),
-		mismatchNoSession: !(mismatched.headers.get("set-cookie") ?? "").includes("dequel_session="),
+		mismatchNoSession: !(mismatched.headers.get("set-cookie") ?? "").includes("dequl_session="),
 		missingCookieLocation: missingCookie.headers.get("location"),
-		missingCookieNoSession: !(missingCookie.headers.get("set-cookie") ?? "").includes("dequel_session="),
+		missingCookieNoSession: !(missingCookie.headers.get("set-cookie") ?? "").includes("dequl_session="),
 		missingCodeLocation: missingCode.headers.get("location"),
 	};
 
@@ -340,7 +340,7 @@ try {
 		derived: collisionUser.rows.map((row: any) => row.username),
 		email: collisionUser.rows[0]?.email,
 		displayName: collisionUser.rows[0]?.display_name,
-		sessionCookie: (collisionCallback.headers.get("set-cookie") ?? "").includes("dequel_session="),
+		sessionCookie: (collisionCallback.headers.get("set-cookie") ?? "").includes("dequl_session="),
 	};
 
 	githubState.id = 9001;
@@ -352,7 +352,7 @@ try {
 	const disabledCallback = await callback(gh.id, "gh-code-6", disabledStart.state, disabledStart.cookieValue);
 	results.disabledUser = {
 		location: disabledCallback.headers.get("location"),
-		noSession: !(disabledCallback.headers.get("set-cookie") ?? "").includes("dequel_session="),
+		noSession: !(disabledCallback.headers.get("set-cookie") ?? "").includes("dequl_session="),
 	};
 	await pool.query("UPDATE users SET disabled_at = NULL WHERE id = $1", [firstUserId]);
 
@@ -378,7 +378,7 @@ try {
 	results.totpRedirect = {
 		status: totpCallbackTwo.status,
 		hasChallenge: totpRedirect.includes("/login?totpChallenge="),
-		noSession: !(totpCallbackTwo.headers.get("set-cookie") ?? "").includes("dequel_session="),
+		noSession: !(totpCallbackTwo.headers.get("set-cookie") ?? "").includes("dequl_session="),
 	};
 
 	const oidcStart = await startFlow(oidc.id);
@@ -398,7 +398,7 @@ try {
 	results.oidcCallback = {
 		status: oidcCallback.status,
 		location: oidcCallback.headers.get("location"),
-		sessionCookie: (oidcCallback.headers.get("set-cookie") ?? "").includes("dequel_session="),
+		sessionCookie: (oidcCallback.headers.get("set-cookie") ?? "").includes("dequl_session="),
 		user: oidcUser.rows[0] ?? null,
 		exchange: {
 			contentType: oidcTokenCalls[0]?.contentType,

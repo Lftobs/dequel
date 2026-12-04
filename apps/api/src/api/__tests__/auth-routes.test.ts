@@ -67,7 +67,7 @@ describe("auth routes", () => {
 		const res = await authRoutes.handle(
 			new Request("http://localhost/auth/me", {
 				headers: {
-					cookie: `dequel_session=${token}`,
+					cookie: `dequl_session=${token}`,
 				},
 			}),
 		);
@@ -93,7 +93,7 @@ describe("auth routes", () => {
 		const res = await authRoutes.handle(
 			new Request("http://localhost/auth/me", {
 				headers: {
-					cookie: `dequel_refresh=${rt}`,
+					cookie: `dequl_refresh=${rt}`,
 				},
 			}),
 		);
@@ -108,8 +108,8 @@ describe("auth routes", () => {
 		expect(json.data.expiresIn).toBe(900);
 
 		const cookies = res.headers.get("set-cookie") || "";
-		expect(cookies).toContain("dequel_session=");
-		expect(cookies).toContain("dequel_refresh=");
+		expect(cookies).toContain("dequl_session=");
+		expect(cookies).toContain("dequl_refresh=");
 	});
 
 	it("GET /auth/me returns unauthenticated when no valid tokens exist", async () => {
@@ -131,7 +131,7 @@ describe("auth routes", () => {
 			new Request("http://localhost/auth/refresh", {
 				method: "POST",
 				headers: {
-					cookie: `dequel_refresh=${rt}`,
+					cookie: `dequl_refresh=${rt}`,
 				},
 			}),
 		);
@@ -155,8 +155,8 @@ describe("auth identity binding", () => {
 			expect(json.data).toMatchObject({ username: "firstadmin", instanceRole: "owner", expiresIn: 900 });
 			expect(typeof json.data.userId).toBe("string");
 			const cookies = res.headers.get("set-cookie") || "";
-			expect(cookies).toContain("dequel_session=");
-			expect(cookies).toContain("dequel_refresh=");
+			expect(cookies).toContain("dequl_session=");
+			expect(cookies).toContain("dequl_refresh=");
 			const { rows } = await pool.query("SELECT auth_provider, password_hash, instance_role FROM users");
 			expect(rows[0].auth_provider).toBe("pam");
 			expect(rows[0].password_hash).toBeNull();
@@ -192,7 +192,7 @@ describe("auth identity binding", () => {
 		expect((await verifyAccessToken(token))?.uid).toBeUndefined();
 
 		const res = await authRoutes.handle(
-			new Request("http://localhost/auth/me", { headers: { cookie: `dequel_session=${token}` } }),
+			new Request("http://localhost/auth/me", { headers: { cookie: `dequl_session=${token}` } }),
 		);
 		expect(res.status).toBe(200);
 		const json = (await res.json()) as {
@@ -244,7 +244,7 @@ describe("auth identity binding", () => {
 
 		const token = await signAccessToken(user.username, user.id);
 		const me = await authRoutes.handle(
-			new Request("http://localhost/auth/me", { headers: { cookie: `dequel_session=${token}` } }),
+			new Request("http://localhost/auth/me", { headers: { cookie: `dequl_session=${token}` } }),
 		);
 		const meJson = (await me.json()) as { data: { authenticated: boolean } };
 		expect(meJson.data.authenticated).toBe(false);
@@ -260,7 +260,7 @@ describe("auth identity binding", () => {
 		const token = await signAccessToken(user.username, user.id);
 
 		const res = await authRoutes.handle(
-			new Request("http://localhost/auth/me", { headers: { cookie: `dequel_session=${token}` } }),
+			new Request("http://localhost/auth/me", { headers: { cookie: `dequl_session=${token}` } }),
 		);
 		const json = (await res.json()) as {
 			data: { authenticated: boolean; userId: string; instanceRole: string; teams: { role: string }[] };
@@ -279,7 +279,7 @@ describe("auth identity binding", () => {
 		await storeRefreshToken("refreshuser", rt);
 
 		const res = await authRoutes.handle(
-			new Request("http://localhost/auth/refresh", { method: "POST", headers: { cookie: `dequel_refresh=${rt}` } }),
+			new Request("http://localhost/auth/refresh", { method: "POST", headers: { cookie: `dequl_refresh=${rt}` } }),
 		);
 		expect(res.status).toBe(200);
 		const json = (await res.json()) as {

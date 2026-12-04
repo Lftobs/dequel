@@ -16,7 +16,7 @@ interface CreateMountDialogProps {
 }
 
 const MOUNT_TYPES: { value: MountType; label: string; hint: string }[] = [
-	{ value: "volume", label: "Volume", hint: "Named Docker volume managed by Dequel" },
+	{ value: "volume", label: "Volume", hint: "Named Docker volume managed by Dequl" },
 	{ value: "bind", label: "Bind", hint: "Host directory mounted into the container" },
 	{ value: "file", label: "File", hint: "Inline content written node-side, mounted read-only" },
 ];

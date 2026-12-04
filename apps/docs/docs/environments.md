@@ -37,12 +37,12 @@ entry points accept the environment explicitly:
 
 ```bash
 # Deploy webhook (from any CI)
-curl -X POST "https://dequel.example.com/api/webhooks/deploy/<token>" \
+curl -X POST "https://dequl.example.com/api/webhooks/deploy/<token>" \
   -H 'Content-Type: application/json' \
   -d '{"environment": "staging"}'
 
 # Or by environment id
-curl -X POST "https://dequel.example.com/api/webhooks/deploy/<token>" \
+curl -X POST "https://dequl.example.com/api/webhooks/deploy/<token>" \
   -H 'Content-Type: application/json' \
   -d '{"environmentId": "b3f1..."}'
 ```

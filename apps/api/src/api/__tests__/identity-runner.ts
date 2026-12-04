@@ -196,7 +196,7 @@ try {
 		registerRes.headers
 			.get("set-cookie")
 			?.split(/,\s*/)
-			.find((c) => c.startsWith("dequel_session=")) ?? "";
+			.find((c) => c.startsWith("dequl_session=")) ?? "";
 	const invitedRow = await pool.query("SELECT auth_provider, password_hash, instance_role FROM users WHERE id = $1", [
 		registerJson.data?.userId,
 	]);
@@ -208,7 +208,7 @@ try {
 	results.register = {
 		status: registerRes.status,
 		data: registerJson.data,
-		sessionCookie: sessionCookie.startsWith("dequel_session="),
+		sessionCookie: sessionCookie.startsWith("dequl_session="),
 		provider: invitedRow.rows[0]?.auth_provider,
 		argon2id: String(invitedRow.rows[0]?.password_hash).startsWith("$argon2id$"),
 		instanceRole: invitedRow.rows[0]?.instance_role,

@@ -10,7 +10,8 @@ export const dispatchDeployment = async (deployment: Deployment, project: Projec
 		return;
 	}
 	if (!project) throw new Error("Remote deployment requires a project");
-	if (deployment.sourceType !== "git") throw new Error("Remote servers currently support Git deployments only");
+	if (deployment.sourceType !== "git" && deployment.sourceType !== "image")
+		throw new Error("Remote servers currently support Git and image deployments only");
 	const executor = executorFor(server.mode);
 	if (server.mode === "ssh") {
 		void executor.deploy({ deployment, project, server }).catch(async (error) => {

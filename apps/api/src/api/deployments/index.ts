@@ -16,6 +16,7 @@ import { logBus } from "../../orchestrator/log-bus";
 import { readRuntimeLogs, runtimeLogFollowerArgs } from "../../orchestrator/runtime-logs";
 import { guardProjectAccess, isInstanceAdmin, sessionUser } from "../../utils/access";
 import { terminateWithEscalation } from "../../utils/process-exec";
+import { auditRequest } from "../audit";
 import { created, fail, ok } from "../response";
 import { createDeploymentHandler } from "./create";
 
@@ -150,6 +151,12 @@ export const deploymentsRoutes = new Elysia()
 		});
 		const { dispatchDeployment } = await import("./dispatch");
 		await dispatchDeployment(deployment, project, server);
+		await auditRequest(request, {
+			action: "deployment.redeployed",
+			resourceType: "deployment",
+			resourceId: deployment.id,
+			details: { ofDeployment: id, sourceType: original.sourceType },
+		});
 		return created(deployment);
 	})
 	.post("/deployments/:id/cancel", async ({ params: { id }, request, set }) => {
@@ -174,6 +181,11 @@ export const deploymentsRoutes = new Elysia()
 		}
 		const executor = executorFor(server.mode);
 		await executor.cancel({ deployment, server });
+		await auditRequest(request, {
+			action: "deployment.cancelled",
+			resourceType: "deployment",
+			resourceId: id,
+		});
 		return ok(null, "Deployment cancelled");
 	})
 	.delete("/deployments/:id", async ({ params: { id }, request, set }) => {

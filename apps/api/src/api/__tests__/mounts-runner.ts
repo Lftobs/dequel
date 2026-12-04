@@ -1,7 +1,7 @@
 import { mock } from "bun:test";
-import { drizzle } from "drizzle-orm/node-postgres";
 import { Readable } from "node:stream";
 import { gzipSync } from "node:zlib";
+import { drizzle } from "drizzle-orm/node-postgres";
 import { createRunnerDatabase } from "../../db/__tests__/runner-db";
 import { setDbProvider } from "../../db/db-provider";
 import * as schema from "../../db/schema";
@@ -90,7 +90,7 @@ try {
 	await ensureLocalServer();
 	await upsertBackupStorageSettings({
 		type: "local",
-		path: "/tmp/opencode/dequel-mounts-backups",
+		path: "/tmp/opencode/dequl-mounts-backups",
 		s3Endpoint: "",
 		s3AccessKeyId: "",
 		s3SecretAccessKey: "",
@@ -270,7 +270,7 @@ try {
 		stagedFileMount: resolvedWithFile.some(
 			(entry: any) =>
 				entry.readOnly === true &&
-				String(entry.hostPath).startsWith("/var/lib/dequel/mounts/") &&
+				String(entry.hostPath).startsWith("/var/lib/dequl/mounts/") &&
 				entry.mountPath === "/etc/app/config.yaml",
 		),
 		stagedThroughTransport: Boolean(
@@ -444,7 +444,7 @@ try {
 		backupEngine: backupRecord?.engine,
 		backupCompleted: backupRecord?.status === "completed",
 		backupEncrypted: backupRecord?.isEncrypted === true,
-		backupStored: Boolean(backupRecord?.storagePath?.includes("dequel-mounts-backups")),
+		backupStored: Boolean(backupRecord?.storagePath?.includes("dequl-mounts-backups")),
 		tarThroughTransport: Boolean(
 			tarCall &&
 				tarCall[0]?.some((a: any) => String(a) === "tar") &&

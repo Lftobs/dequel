@@ -91,7 +91,7 @@ const withWorkspace = async (
 	composeText: string,
 	fn: (dir: string, composePath: string) => Promise<void>,
 ): Promise<void> => {
-	const dir = mkdtempSync(join(tmpdir(), "dequel-raw-runner-"));
+	const dir = mkdtempSync(join(tmpdir(), "dequl-raw-runner-"));
 	const composePath = join(dir, "docker-compose.yml");
 	writeFileSync(composePath, composeText);
 	try {
@@ -115,7 +115,7 @@ await withWorkspace(RAW_WITHOUT_NETWORKS, async (dir, composePath) => {
 		spawnCmd: spawnCalls[0]?.cmd === dockerBin,
 		spawnArgs: spawnCalls[0]?.args,
 		fileByteIdentical: readFileSync(composePath, "utf8") === before,
-		overrideWrites: writtenFiles.filter((p) => p.includes("dequel-")).length,
+		overrideWrites: writtenFiles.filter((p) => p.includes("dequl-")).length,
 		envWrites: writtenFiles.filter((p) => p.endsWith(".env")).length,
 	};
 });
@@ -154,7 +154,7 @@ await withWorkspace(RAW_COMPOSE, async (dir) => {
 	results.rawDeploy = {
 		containerName: result.containerName,
 		liveUrl: result.liveUrl,
-		warnsRawMode: logs.includes("Raw mode: Dequel will not manage ports, env vars, or domains for this stack."),
+		warnsRawMode: logs.includes("Raw mode: Dequl will not manage ports, env vars, or domains for this stack."),
 		logsDeclaredNetworks: logs.some((l) => l.includes("external network(s) legacy are declared in the compose file")),
 		teardownOrder: stackDownIdx >= 0 && deployDownIdx > stackDownIdx && startIdx > deployDownIdx,
 		spawnCount: spawnCalls.length,

@@ -25,7 +25,7 @@ export const authMiddleware = (app: Elysia) =>
 		if (path.startsWith("/api/auth/oauth/")) return;
 
 		const cookie = request.headers.get("cookie") || "";
-		const match = cookie.match(/(?:^|;\s*)dequel_session=([^;]+)/);
+		const match = cookie.match(/(?:^|;\s*)dequl_session=([^;]+)/);
 		if (match) {
 			const { verifyAccessToken } = await import("../utils/auth");
 			const payload = await verifyAccessToken(match[1]);
@@ -37,6 +37,7 @@ export const authMiddleware = (app: Elysia) =>
 					return fail("Authentication required");
 				}
 				(request as any).dequelUser = user;
+				(request as any).dequelActor = { type: "user", id: payload.sub };
 				if (user.instanceRole !== "member") return;
 				if (memberCanAccessPath(path, request.method)) return;
 				set.status = 403;
@@ -57,6 +58,7 @@ export const authMiddleware = (app: Elysia) =>
 					set.status = 401;
 					return fail("Invalid API key");
 				}
+				(request as any).dequelActor = { type: "api_key", id: key.id };
 				if (!canPerformMethod(parsePermissions(key.permissions), request.method)) {
 					set.status = 403;
 					return fail(`API key is missing the ${requiredPermissionForMethod(request.method)} scope`);

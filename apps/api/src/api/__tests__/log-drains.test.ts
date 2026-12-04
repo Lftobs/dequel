@@ -10,7 +10,7 @@ const run = (runner: string) =>
 		timeout: 180000,
 		env: {
 			...process.env,
-			TEST_DATABASE_URL: process.env.TEST_DATABASE_URL ?? "postgresql://dequel:dequel@localhost:5433/dequel",
+			TEST_DATABASE_URL: process.env.TEST_DATABASE_URL ?? "postgresql://dequl:dequl@localhost:5433/dequl",
 			QUEUE_RETRY_BASE_MS: "1",
 		},
 	});
@@ -52,7 +52,7 @@ describe("log drains api", () => {
 			tooSlowStatus: 400,
 			batchMessage: "batch_seconds must be an integer between 5 and 300",
 			reservedHeaderStatus: 400,
-			reservedHeaderMessage: 'extra header "x-dequel-signature" is reserved',
+			reservedHeaderMessage: 'extra header "x-dequl-signature" is reserved',
 			missingNameStatus: 400,
 			missingUrlStatus: 400,
 			badPatchStatus: 400,

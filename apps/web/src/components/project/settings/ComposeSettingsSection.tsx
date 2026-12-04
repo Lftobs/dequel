@@ -3,8 +3,8 @@ import { useNavigate } from "@tanstack/react-router";
 import { AlertCircle, CheckCircle2, Globe, Layers, Network, Play, Plus, RefreshCw, Terminal, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import * as api from "../../../api/client";
-import type { ComposeMode, Project } from "../../../types";
 import { cn } from "../../../lib/utils";
+import type { ComposeMode, Project } from "../../../types";
 import { Alert, AlertDescription } from "../../ui/alert";
 import { Badge } from "../../ui/badge";
 import { Button } from "../../ui/button";
@@ -12,8 +12,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../..
 import { Input } from "../../ui/input";
 import {
 	type ComposeEnvPair,
-	type ComposeServiceRow,
 	ComposeServiceRouting,
+	type ComposeServiceRow,
 	emptyEnvPair,
 	envPairsToRecord,
 	recordToEnvPairs,
@@ -256,8 +256,8 @@ export function ComposeSettingsSection({ project }: ComposeSettingsSectionProps)
 	}
 
 	const modes: { key: ComposeMode; title: string; hint: string }[] = [
-		{ key: "managed", title: "Managed", hint: "Dequel maps ports, injects env vars, and manages domains" },
-		{ key: "raw", title: "Raw", hint: "Deploy the file verbatim with no Dequel overrides" },
+		{ key: "managed", title: "Managed", hint: "Dequl maps ports, injects env vars, and manages domains" },
+		{ key: "raw", title: "Raw", hint: "Deploy the file verbatim with no Dequl overrides" },
 	];
 
 	return (
@@ -375,7 +375,7 @@ export function ComposeSettingsSection({ project }: ComposeSettingsSectionProps)
 						<Alert className="bg-amber-500/10 border-amber-500/20 text-amber-300">
 							<AlertCircle className="h-4 w-4 text-amber-400" />
 							<AlertDescription className="text-xs">
-								Raw mode: Dequel will not manage ports, env vars, or domains for this stack. The compose file is the
+								Raw mode: Dequl will not manage ports, env vars, or domains for this stack. The compose file is the
 								contract; project-wide and per-service environment settings below are ignored on deploy.
 							</AlertDescription>
 						</Alert>

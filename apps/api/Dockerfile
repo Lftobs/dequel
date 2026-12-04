@@ -1,9 +1,9 @@
 FROM oven/bun:1
 
 ARG BUILD_TIME=0
-ARG DEQUEL_POSTHOG_KEY=""
+ARG DEQUL_POSTHOG_KEY=""
 
-ENV DEQUEL_POSTHOG_KEY=$DEQUEL_POSTHOG_KEY
+ENV DEQUL_POSTHOG_KEY=$DEQUL_POSTHOG_KEY
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates \
@@ -25,7 +25,7 @@ RUN curl -fsSL https://download.docker.com/linux/static/stable/x86_64/docker-27.
 
 
 WORKDIR /app
-COPY package.json bun.lock* drizzle.config.ts* ./
+COPY package.json bun.lock* drizzle.config.ts* tsconfig.json ./
 RUN bun install
 
 COPY src ./src

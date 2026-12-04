@@ -4,7 +4,7 @@ import type { Mount, Server } from "../types";
 import { dockerBin } from "../utils/docker-bin";
 import { dockerRun, dockerRunWithStdin, ensureVolumeRemoved } from "../utils/docker-run";
 
-const MOUNT_STAGING_ROOT = "/var/lib/dequel/mounts";
+const MOUNT_STAGING_ROOT = "/var/lib/dequl/mounts";
 const ALPINE_IMAGE = "alpine:3.20";
 
 export interface MountVolumeEntry {

@@ -1,13 +1,15 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { isMap, isScalar, isSeq, parseDocument } from "yaml";
-import type { ComposeMode, Server } from "../types";
 import { type ComposeVolumeMount, syncComposeStackVolumes } from "../db/repo/volumes";
+import type { ComposeMode, Server } from "../types";
 import { config } from "../utils/config";
 import { dockerBin } from "../utils/docker-bin";
 import { buildCaddySnippet } from "../utils/domain-verifier";
 import {
+	deployRawCompose,
 	deployWithCompose,
+	deriveComposeProjectName,
 	destroyComposeStack,
 	evaluateComposeContainerState,
 	extractComposeServices,
@@ -17,15 +19,14 @@ import {
 	inspectComposeContainerStates,
 	parseAllComposeServices,
 } from "./compose";
+import { buildComposeScopedOverrideYaml, type ComposeEnvRow, parseComposeServiceEnv } from "./compose-env";
 import {
-	COMPOSE_NETWORKS_OVERRIDE_FILE,
 	buildNetworkOverrideForFile,
+	COMPOSE_NETWORKS_OVERRIDE_FILE,
 	findUndeclaredRawNetworks,
 	parseComposeNetworkModel,
 	verifyExternalNetworks,
 } from "./compose-networks";
-import { type ComposeEnvRow, buildComposeScopedOverrideYaml, parseComposeServiceEnv } from "./compose-env";
-import { deriveComposeProjectName, deployRawCompose } from "./compose";
 import { parseComposeBuildServices } from "./compose-vars";
 import { reloadCaddy, tryRun } from "./runtime";
 
@@ -261,7 +262,7 @@ const deployManagedComposeStack = async (
 			serviceEnv,
 		);
 		if (overrideYaml) {
-			overridePath = join(workspacePath, "dequel-env-override.yml");
+			overridePath = join(workspacePath, "dequl-env-override.yml");
 			await writeFile(overridePath, overrideYaml);
 			const runtimeCount = rows.filter((r) => r.scope !== "build").length;
 			const buildCount = rows.filter((r) => r.scope !== "runtime").length;
@@ -383,7 +384,7 @@ const deployRawComposeStack = async (
 	const stackName = deriveComposeProjectName(composeFile, composeText);
 
 	await onLog(`Raw mode: deploying ${basename(composeFile)} verbatim as stack "${stackName}"`);
-	await onLog("Raw mode: Dequel will not manage ports, env vars, or domains for this stack.");
+	await onLog("Raw mode: Dequl will not manage ports, env vars, or domains for this stack.");
 
 	if (networks.length > 0) {
 		const model = parseComposeNetworkModel(composeText);

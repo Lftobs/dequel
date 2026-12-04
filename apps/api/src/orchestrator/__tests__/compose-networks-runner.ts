@@ -2,8 +2,8 @@ import { mock } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { validateComposeMode, validateComposeNetworks } from "../../utils/project-config";
 import type { Server } from "../../types";
+import { validateComposeMode, validateComposeNetworks } from "../../utils/project-config";
 
 const fileUrl = (relPath: string) => new URL(relPath, import.meta.url).toString();
 
@@ -89,7 +89,7 @@ try {
 } catch {}
 verifyResults.silentResolved = silentResolved;
 
-const overrideTmp = mkdtempSync(join(tmpdir(), "dequel-networks-runner-"));
+const overrideTmp = mkdtempSync(join(tmpdir(), "dequl-networks-runner-"));
 const overrideFile = join(overrideTmp, "docker-compose.yml");
 writeFileSync(overrideFile, composeText);
 const fileOverrideYaml = await buildNetworkOverrideForFile(overrideFile, ["legacy"]);

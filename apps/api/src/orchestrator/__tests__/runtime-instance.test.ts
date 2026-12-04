@@ -52,9 +52,9 @@ describe("buildContainerRunArgs", () => {
 			"--name",
 			"web-abc12345",
 			"--network",
-			"dequel_net",
+			"dequl_net",
 			"-l",
-			"com.dequel.managed=true",
+			"com.dequl.managed=true",
 		]);
 		expect(args[8]).toBe("-e");
 		expect(args[9]).toBe("PORT=3000");
@@ -103,9 +103,9 @@ describe("buildContainerRunArgs", () => {
 			"--name",
 			"web-abc12345",
 			"--network",
-			"dequel_net",
+			"dequl_net",
 			"-l",
-			"com.dequel.managed=true",
+			"com.dequl.managed=true",
 			"-e",
 			"PORT=3000",
 			"web:latest",

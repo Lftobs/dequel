@@ -29,6 +29,7 @@ mock.module(fileUrl("../../utils/dns"), () => ({
 mock.module(fileUrl("../../utils/domain-verifier"), () => ({
 	addToCaddyRoute: mock(() => Promise.resolve(true)),
 	removeFromCaddyRoute: mock(() => Promise.resolve(true)),
+	buildCaddySnippet: mock(() => Promise.resolve("")),
 }));
 
 const createdProjectIds: string[] = [];
@@ -390,7 +391,7 @@ try {
 	const surfaceRequest = async (user: unknown, path: string, method = "GET") =>
 		new Request(`http://localhost${path}`, {
 			method,
-			headers: { cookie: `dequel_session=${await signAccessToken((user as any).username, (user as any).id)}` },
+			headers: { cookie: `dequl_session=${await signAccessToken((user as any).username, (user as any).id)}` },
 		});
 	const memberServers = await surfaceApp.handle(await surfaceRequest(teamUser, "/api/servers"));
 	const memberServersBody = await json(memberServers);

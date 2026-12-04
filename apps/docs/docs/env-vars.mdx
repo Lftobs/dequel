@@ -22,7 +22,7 @@ Open the project and switch to the **Env Variables** tab:
 - **Edit** a value inline or **delete** the variable.
 
 Variables are injected when the container starts, so adding, editing, or
-deleting one requires a restart. Dequel shows a redeploy banner at the
+deleting one requires a restart. Dequl shows a redeploy banner at the
 top of the tab after any change — click **Redeploy** to roll the new
 config out.
 
@@ -50,7 +50,7 @@ section.
 ## Compose file variables
 
 Compose stacks support the Compose interpolation syntax directly. When
-a deployment starts, Dequel scans the compose file, registers each
+a deployment starts, Dequl scans the compose file, registers each
 referenced variable in the project's env table (so you can edit it from
 the tab above), and blocks the build while a required variable is
 unset:

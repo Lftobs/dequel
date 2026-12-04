@@ -1,4 +1,6 @@
 import { promises as dns } from "node:dns";
+import { unlink } from "node:fs/promises";
+import { join } from "node:path";
 import { Elysia } from "elysia";
 import {
 	createDomain,
@@ -12,8 +14,11 @@ import {
 	updateDomainSettings,
 	updateDomainValidation,
 } from "../../db/repo";
-import { isPort, SERVICE_NAME_RE } from "../../utils/validate";
+import { reconcileProjectRoute } from "../../orchestrator/route-reconcile";
 import { guardEnvironmentAccess, guardProjectAccess } from "../../utils/access";
+import { config } from "../../utils/config";
+import { isPort, SERVICE_NAME_RE } from "../../utils/validate";
+import { auditRequest } from "../audit";
 import { created, fail, ok } from "../response";
 
 const readScopeParams = (query: unknown) => {
@@ -205,11 +210,17 @@ export const domainsRoutes = new Elysia()
 			validateDomain(body.domain, ip, project?.baseDomain).then((valid) => {
 				if (valid) {
 					updateDomainValidation(domain.id, "verified", "provisioned");
-					import("../../utils/domain-verifier").then((m) =>
-						m.addToCaddyRoute(body.domain, params.id, project?.name ?? ""),
+					reconcileProjectRoute(params.id).catch((error) =>
+						console.error("[Domains] Failed to apply route after verification:", error),
 					);
 				}
 			});
+		});
+		await auditRequest(request, {
+			action: "domain.created",
+			resourceType: "domain",
+			resourceId: domain.id,
+			details: { domain: domain.domain, projectId: params.id, tlsMode: domain.tlsMode },
 		});
 		return created(domain);
 	})
@@ -316,9 +327,14 @@ export const domainsRoutes = new Elysia()
 		});
 		const project = await getProjectById(existing.projectId);
 		if (project) {
-			const { addToCaddyRoute } = await import("../../utils/domain-verifier");
-			await addToCaddyRoute(existing.domain, project.id, project.name).catch(() => {});
+			await reconcileProjectRoute(existing.projectId);
 		}
+		await auditRequest(request, {
+			action: "domain.updated",
+			resourceType: "domain",
+			resourceId: id,
+			details: { domain: existing.domain, fields: Object.keys(body ?? {}) },
+		});
 		return ok(updated);
 	})
 	.delete("/domains/:id", async ({ params: { id }, request, set }) => {
@@ -332,9 +348,16 @@ export const domainsRoutes = new Elysia()
 			set.status = guard.status;
 			return fail(guard.message);
 		}
-		const { removeFromCaddyRoute } = await import("../../utils/domain-verifier");
-		const project = await getProjectById(domain.projectId);
 		await deleteDomain(id);
-		if (project) removeFromCaddyRoute(domain.domain, project.id, project.name);
+		await reconcileProjectRoute(domain.projectId);
+		const safeName = domain.domain.replace(/[^a-z0-9.-]/gi, "_");
+		await unlink(join(config.caddyRoutesDir, `${safeName}.crt`)).catch(() => {});
+		await unlink(join(config.caddyRoutesDir, `${safeName}.key`)).catch(() => {});
+		await auditRequest(request, {
+			action: "domain.deleted",
+			resourceType: "domain",
+			resourceId: id,
+			details: { domain: domain.domain, projectId: domain.projectId },
+		});
 		return ok(null, "Domain deleted");
 	});

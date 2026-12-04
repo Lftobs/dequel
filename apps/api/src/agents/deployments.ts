@@ -22,6 +22,8 @@ export const queueRemoteDeployment = async (deployment: Deployment, project: Pro
 		throw new Error("Remote deployment requires an agent server");
 	const server = await getServerById(deployment.serverId);
 	if (!server) throw new Error("Deployment server does not exist");
+
+	const isImage = deployment.sourceType === "image";
 	let volumes: { volumeName: string; mountPath: string }[] = [];
 	try {
 		volumes = await agentMountVolumes(project.id, deployment.environmentId ?? undefined, server);
@@ -31,22 +33,38 @@ export const queueRemoteDeployment = async (deployment: Deployment, project: Pro
 		await appendLog(deployment.id, "system", message);
 		throw new Error(message);
 	}
-	const environmentVariables = await listEnvironmentVariablesForDeploy(
-		project.id,
-		deployment.environmentId ?? undefined,
-	);
+
+	const environmentVariables = (
+		await listEnvironmentVariablesForDeploy(project.id, deployment.environmentId ?? undefined)
+	).filter((variable) => isImage || variable.scope !== "build");
+
+	const { slug, hostname, routeFile } = routeNamesFor(project.name, project.id, deployment.id);
+	const containerName = `${slug}-${deployment.id.slice(0, 8)}`;
+	const appPort = project.port || 3000;
+
+	let registryAuth: { url: string; username: string; password: string } | undefined;
+	if (isImage) {
+		const { findRegistryForImage, getRegistryCredentials } = await import("../db/repo/registries");
+		const registryId = project.registryId ?? (await findRegistryForImage(deployment.sourceRef).catch(() => null));
+		if (registryId) registryAuth = (await getRegistryCredentials(registryId)) ?? undefined;
+	}
+
 	const payload: RemoteGitDeployPayload = {
 		deploymentId: deployment.id,
 		projectId: project.id,
 		projectName: project.name,
-		gitUrl: deployment.sourceRef,
+		gitUrl: isImage ? undefined : deployment.sourceRef,
+		imageRef: isImage ? deployment.sourceRef : undefined,
+		imagePullPolicy: isImage ? project.imagePullPolicy : undefined,
+		registryAuth,
+		containerName,
+		volumes,
 		branch: deployment.branch ?? undefined,
 		commitSha: deployment.commitSha ?? undefined,
-		appPort: project.port || 3000,
+		appPort,
 		cpuLimit: project.cpuLimit ?? undefined,
 		memoryLimitMb: project.memoryLimitMb ?? undefined,
 		environmentVariables,
-		volumes,
 	};
 	await createAgentJob({
 		deploymentId: deployment.id,
@@ -55,9 +73,6 @@ export const queueRemoteDeployment = async (deployment: Deployment, project: Pro
 		payload,
 		idempotencyKey: `deployment:${deployment.id}`,
 	});
-	const { slug, hostname, routeFile } = routeNamesFor(project.name, project.id, deployment.id);
-	const containerName = `${slug}-${deployment.id.slice(0, 8)}`;
-	const appPort = project.port || 3000;
 	await upsertRoute({
 		serverId: deployment.serverId,
 		deploymentId: deployment.id,

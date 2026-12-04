@@ -2,7 +2,7 @@ import { Link, useSearch } from "@tanstack/react-router";
 import { ArrowRight, IdCard, Lock, RefreshCw, Shield, Ticket, User, Users } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import * as api from "../api/client";
-import { DequelLogo } from "../components/DequelLogo";
+import { DequlLogo } from "../components/DequlLogo";
 
 export function Register() {
 	const search = useSearch({ strict: false }) as { token?: string };
@@ -41,10 +41,10 @@ export function Register() {
 
 			<div className="w-full max-w-sm flex flex-col justify-between min-h-[480px] space-y-6 z-10">
 				<div className="flex items-center gap-2">
-					<DequelLogo className="h-6 w-6" />
-					<span className="font-display font-bold text-base tracking-wider text-zinc-200">dequel</span>
+					<DequlLogo className="h-6 w-6" />
+					<span className="font-display font-bold text-base tracking-wider text-zinc-200">dequl</span>
 					<span className="text-[9px] px-1.5 py-0.5 rounded-full bg-orange-500/10 text-orange-500 border border-orange-500/20 font-mono font-bold">
-						v{__DEQUEL_VERSION__}
+						v{__DEQUL_VERSION__}
 					</span>
 				</div>
 
@@ -52,7 +52,7 @@ export function Register() {
 					<div className="space-y-1">
 						<h1 className="text-2xl font-bold tracking-tight text-zinc-100">Join your team</h1>
 						<p className="text-zinc-500 text-xs leading-normal">
-							Redeem a team invitation to create your account on this Dequel instance.
+							Redeem a team invitation to create your account on this Dequl instance.
 						</p>
 					</div>
 
@@ -168,7 +168,7 @@ export function Register() {
 					</div>
 				</div>
 
-				<div className="text-[10px] text-zinc-600 font-mono pt-4">&copy; {new Date().getFullYear()} Dequel.</div>
+				<div className="text-[10px] text-zinc-600 font-mono pt-4">&copy; {new Date().getFullYear()} Dequl.</div>
 			</div>
 		</div>
 	);

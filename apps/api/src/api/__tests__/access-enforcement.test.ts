@@ -10,8 +10,8 @@ const run = () =>
 		timeout: 180000,
 		env: {
 			...process.env,
-			TEST_DATABASE_URL: process.env.TEST_DATABASE_URL ?? "postgresql://dequel:dequel@localhost:5433/dequel",
-			WORKSPACE_ROOT: process.env.WORKSPACE_ROOT ?? "/tmp/opencode/dequel-access-workspace",
+			TEST_DATABASE_URL: process.env.TEST_DATABASE_URL ?? "postgresql://dequl:dequl@localhost:5433/dequl",
+			WORKSPACE_ROOT: process.env.WORKSPACE_ROOT ?? "/tmp/opencode/dequl-access-workspace",
 		},
 	});
 

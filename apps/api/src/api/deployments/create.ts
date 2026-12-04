@@ -12,6 +12,7 @@ import {
 import { guardEnvironmentAccess, guardProjectAccess } from "../../utils/access";
 import { config } from "../../utils/config";
 import { isPrivateGitUrl } from "../../utils/validate";
+import { auditRequest } from "../audit";
 import { created, fail } from "../response";
 import { dispatchDeployment } from "./dispatch";
 
@@ -78,9 +79,13 @@ export const createDeploymentHandler = async ({ request, set }: any) => {
 			set.status = 400;
 			return fail("imageRef is required for image source");
 		}
-		if (server.mode !== "local") {
+		if (server.mode !== "local" && !projectId) {
 			set.status = 400;
-			return fail("Image deployments currently require a local deployment server");
+			return fail("Remote image deployments require a project");
+		}
+		if (project?.buildType === "compose") {
+			set.status = 400;
+			return fail("Image deployments are not supported for Compose projects");
 		}
 		const deployment = await createDeployment({
 			projectId,
@@ -91,6 +96,12 @@ export const createDeploymentHandler = async ({ request, set }: any) => {
 			environment: environmentParam,
 		});
 		await dispatchDeployment(deployment, project, server);
+		await auditRequest(request, {
+			action: "deployment.triggered",
+			resourceType: "deployment",
+			resourceId: deployment.id,
+			details: { sourceType, projectId: projectId ?? null, serverId },
+		});
 		return created(deployment);
 	}
 	if (sourceType === "git") {
@@ -138,6 +149,12 @@ export const createDeploymentHandler = async ({ request, set }: any) => {
 			await captureProjectGithubToken(projectId, gitUrl, request.headers.get("cookie"));
 		}
 		await dispatchDeployment(deployment, project, server);
+		await auditRequest(request, {
+			action: "deployment.triggered",
+			resourceType: "deployment",
+			resourceId: deployment.id,
+			details: { sourceType, projectId: projectId ?? null, serverId },
+		});
 		return created(deployment);
 	}
 	const file = form.get("archive");
@@ -174,5 +191,11 @@ export const createDeploymentHandler = async ({ request, set }: any) => {
 		clearCache,
 	});
 	await dispatchDeployment(deployment, project, server);
+	await auditRequest(request, {
+		action: "deployment.triggered",
+		resourceType: "deployment",
+		resourceId: deployment.id,
+		details: { sourceType, projectId: projectId ?? null, serverId },
+	});
 	return created(deployment);
 };

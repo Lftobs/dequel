@@ -88,7 +88,7 @@ export const oauthRoutes = new Elysia()
 				}
 				await issueSession(
 					user,
-					{ dequel_session: cookie.dequel_session, dequel_refresh: cookie.dequel_refresh },
+					{ dequl_session: cookie.dequl_session, dequl_refresh: cookie.dequl_refresh },
 					isSecure,
 				);
 				redirectTo(set, `${origin}/`);

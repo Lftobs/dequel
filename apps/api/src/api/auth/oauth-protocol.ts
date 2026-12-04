@@ -83,7 +83,7 @@ export const exchangeCodeForToken = async (
 const githubHeaders = (accessToken: string) => ({
 	Authorization: `Bearer ${accessToken}`,
 	Accept: "application/vnd.github+json",
-	"User-Agent": "dequel",
+	"User-Agent": "dequl",
 });
 
 interface GithubProfile {

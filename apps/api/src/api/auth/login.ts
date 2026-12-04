@@ -2,6 +2,7 @@ import { Elysia } from "elysia";
 import { findOrCreatePamUser, getUserTotpState, verifyLocalUser } from "../../db/repo";
 import type { User } from "../../types";
 import { TOTP_CHALLENGE_TTL_SECONDS, signTotpChallenge } from "../../utils/auth";
+import { auditRequest } from "../audit";
 import { fail, ok } from "../response";
 import { issueSession, secureContext } from "./session";
 
@@ -27,7 +28,7 @@ const callPam = async (
 
 export const loginRoutes = new Elysia()
 	.use(secureContext)
-	.post("/auth/login", async ({ body, cookie: { dequel_session, dequel_refresh }, set, isSecure }) => {
+	.post("/auth/login", async ({ body, request, cookie: { dequl_session, dequl_refresh }, set, isSecure }) => {
 		const { username, password, local } = body as {
 			username?: string;
 			password?: string;
@@ -42,12 +43,22 @@ export const loginRoutes = new Elysia()
 			user = await verifyLocalUser(username, password);
 			if (!user) {
 				set.status = 401;
+				await auditRequest(
+					request,
+					{ action: "auth.login_failed", resourceType: "session", details: { username } },
+					{ type: "user", id: username },
+				);
 				return fail("Authentication failed");
 			}
 		} else {
 			const result = await callPam(username, password);
 			if (!result.ok) {
 				set.status = 401;
+				await auditRequest(
+					request,
+					{ action: "auth.login_failed", resourceType: "session", details: { username } },
+					{ type: "user", id: username },
+				);
 				return fail(result.error || "Authentication failed");
 			}
 			user = await findOrCreatePamUser(username);
@@ -64,7 +75,12 @@ export const loginRoutes = new Elysia()
 				"Two-factor verification required",
 			);
 		}
-		await issueSession(user, { dequel_session, dequel_refresh }, isSecure);
+		await issueSession(user, { dequl_session, dequl_refresh }, isSecure);
+		await auditRequest(
+			request,
+			{ action: "auth.login", resourceType: "session", details: { username } },
+			{ type: "user", id: username },
+		);
 		return ok(
 			{ username: user.username, userId: user.id, instanceRole: user.instanceRole, expiresIn: 900 },
 			"Logged in",

@@ -1,5 +1,4 @@
 import { createHmac } from "node:crypto";
-import type { Deployment } from "../types";
 import {
 	getLatestRunningDeployment,
 	getLogDrainSecret,
@@ -9,8 +8,8 @@ import {
 	recordLogDrainDelivery,
 	updateLogDrainCursor,
 } from "../db/repo";
-import type { LogDrain } from "../types";
 import { readRuntimeLogsSince } from "../orchestrator/runtime-logs";
+import type { Deployment, LogDrain } from "../types";
 import { config } from "../utils/config";
 
 const TICK_INTERVAL_MS = 5_000;
@@ -43,7 +42,7 @@ const postWithRetries = async (
 	extraHeaders: Record<string, string>,
 ): Promise<DeliveryOutcome> => {
 	const headers: Record<string, string> = { "Content-Type": "application/json", ...(extraHeaders ?? {}) };
-	if (secret) headers["x-dequel-signature"] = createHmac("sha256", secret).update(body).digest("hex");
+	if (secret) headers["x-dequl-signature"] = createHmac("sha256", secret).update(body).digest("hex");
 	let attempts = 0;
 	let lastError: string | null = null;
 	let responseStatus: number | null = null;
@@ -175,7 +174,7 @@ export const runDrainBatch = async (drain: LogDrain): Promise<void> => {
 
 export const testLogDrain = async (drain: LogDrain): Promise<LogDrainTestResult> => {
 	const target = await resolveDrainTarget(drain);
-	const lines = [`dequel log drain test ${new Date().toISOString()}`];
+	const lines = [`dequl log drain test ${new Date().toISOString()}`];
 	const outcome = await postDrainBatch(drain, lines, target?.containerName ?? null);
 	const delivery = await recordLogDrainDelivery(drain.id, {
 		status: outcome.status,

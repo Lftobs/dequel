@@ -19,8 +19,8 @@ export const REFRESH_COOKIE_OPTS = {
 };
 
 export interface SessionCookies {
-	dequel_session: Cookie<string | undefined>;
-	dequel_refresh: Cookie<string | undefined>;
+	dequl_session: Cookie<string | undefined>;
+	dequl_refresh: Cookie<string | undefined>;
 }
 
 export const secureContext = new Elysia({ name: "auth.secure" }).derive(({ request }) => {
@@ -36,10 +36,10 @@ export const issueSession = async (
 	const accessToken = await signAccessToken(user.username, user.id);
 	const refreshToken = generateRefreshToken();
 	await storeRefreshToken(user.username, refreshToken);
-	cookies.dequel_session.value = accessToken;
-	cookies.dequel_session.set({ ...SESSION_COOKIE_OPTS, secure: isSecure });
-	cookies.dequel_refresh.value = refreshToken;
-	cookies.dequel_refresh.set({ ...REFRESH_COOKIE_OPTS, secure: isSecure });
+	cookies.dequl_session.value = accessToken;
+	cookies.dequl_session.set({ ...SESSION_COOKIE_OPTS, secure: isSecure });
+	cookies.dequl_refresh.value = refreshToken;
+	cookies.dequl_refresh.set({ ...REFRESH_COOKIE_OPTS, secure: isSecure });
 };
 
 export const resolveSessionUser = async (payload: Pick<JwtPayload, "sub" | "uid">): Promise<User | null> => {

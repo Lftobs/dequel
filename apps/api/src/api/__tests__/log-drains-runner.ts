@@ -155,7 +155,7 @@ try {
 	const reservedHeader = await postDrain(
 		devUser,
 		proj.id,
-		drainBody({ name: "Reserved", extraHeaders: { "x-dequel-signature": "nope" } }),
+		drainBody({ name: "Reserved", extraHeaders: { "x-dequl-signature": "nope" } }),
 	);
 	const missingName = await postDrain(devUser, proj.id, { url: "https://api.axiom.co/collect" });
 	const missingUrl = await postDrain(devUser, proj.id, { name: "Nameless" });
@@ -215,8 +215,8 @@ try {
 		testDelivered: testOutcome?.status === "delivered",
 		testResponseStatus: testOutcome?.responseStatus === 200,
 		testAttempts: testOutcome?.attempts === 1,
-		testSentOneBatch: Boolean(testPost && JSON.parse(testPost.body).lines?.[0]?.startsWith("dequel log drain test")),
-		testSignatureRotated: testPost?.headers?.["x-dequel-signature"] !== undefined,
+		testSentOneBatch: Boolean(testPost && JSON.parse(testPost.body).lines?.[0]?.startsWith("dequl log drain test")),
+		testSignatureRotated: testPost?.headers?.["x-dequl-signature"] !== undefined,
 		testDeliveryRecorded: testDeliveryList?.[0]?.status === "delivered" && testDeliveryList?.[0]?.lines === 1,
 		failedTestDelivered: failedTestOutcome?.status === "failed",
 		failedTestResponseStatus: failedTestOutcome?.responseStatus === 500,

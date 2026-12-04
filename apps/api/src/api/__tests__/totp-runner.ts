@@ -59,11 +59,11 @@ try {
 	const plainLogin = await handle("/auth/login", loginBody);
 	const plainLoginJson = await json(plainLogin);
 	const sessionToken = await signAccessToken(user.username, user.id);
-	const meBefore = await handle("/auth/me", { headers: { cookie: `dequel_session=${sessionToken}` } });
+	const meBefore = await handle("/auth/me", { headers: { cookie: `dequl_session=${sessionToken}` } });
 	results.plainLogin = {
 		status: plainLogin.status,
 		data: plainLoginJson.data,
-		sessionCookie: (plainLogin.headers.get("set-cookie") || "").includes("dequel_session="),
+		sessionCookie: (plainLogin.headers.get("set-cookie") || "").includes("dequl_session="),
 		meTotpEnabled: (await json(meBefore)).data?.totpEnabled,
 	};
 
@@ -132,7 +132,7 @@ try {
 		message: (await json(setupWhileEnabled)).message,
 	};
 
-	const meEnabled = await handle("/auth/me", { headers: { cookie: `dequel_session=${sessionToken}` } });
+	const meEnabled = await handle("/auth/me", { headers: { cookie: `dequl_session=${sessionToken}` } });
 	results.meEnabled = { totpEnabled: (await json(meEnabled)).data?.totpEnabled };
 
 	const challengeLogin = await handle("/auth/login", loginBody);
@@ -163,8 +163,8 @@ try {
 	results.verifyGood = {
 		status: verifyGood.status,
 		data: verifyGoodJson.data,
-		sessionCookie: (verifyGood.headers.get("set-cookie") || "").includes("dequel_session="),
-		refreshCookie: (verifyGood.headers.get("set-cookie") || "").includes("dequel_refresh="),
+		sessionCookie: (verifyGood.headers.get("set-cookie") || "").includes("dequl_session="),
+		refreshCookie: (verifyGood.headers.get("set-cookie") || "").includes("dequl_refresh="),
 	};
 
 	const verifyReplay = await handle("/auth/totp/verify", body({ totpChallengeToken: challengeToken, code: loginCode }));
@@ -217,7 +217,7 @@ try {
 	results.recovery = {
 		loginStatus: recoveryLogin.status,
 		loginData: recoveryJson.data,
-		sessionCookie: (recoveryLogin.headers.get("set-cookie") || "").includes("dequel_session="),
+		sessionCookie: (recoveryLogin.headers.get("set-cookie") || "").includes("dequl_session="),
 		replayStatus: recoveryReplay.status,
 		replayMessage: (await json(recoveryReplay)).message,
 		secondCodeStatus: recoverySecond.status,
@@ -230,7 +230,7 @@ try {
 		"SELECT totp_secret_encrypted, totp_enabled_at, recovery_codes, totp_last_used_step FROM users WHERE id = $1",
 		[user.id],
 	);
-	const meAfter = await handle("/auth/me", { headers: { cookie: `dequel_session=${sessionToken}` } });
+	const meAfter = await handle("/auth/me", { headers: { cookie: `dequl_session=${sessionToken}` } });
 	results.disable = {
 		badStatus: disableBad.status,
 		badMessage: (await json(disableBad)).message,
@@ -249,7 +249,7 @@ try {
 	results.finalLogin = {
 		status: finalLogin.status,
 		requiresTotp: finalLoginJson.data?.requiresTotp ?? false,
-		sessionCookie: (finalLogin.headers.get("set-cookie") || "").includes("dequel_session="),
+		sessionCookie: (finalLogin.headers.get("set-cookie") || "").includes("dequl_session="),
 	};
 
 	const enableNoCode = await handleAsUser(user, "/auth/totp/enable", body({}));

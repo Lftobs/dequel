@@ -1,5 +1,5 @@
-import { createHmac } from "node:crypto";
 import { mock } from "bun:test";
+import { createHmac } from "node:crypto";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { createRunnerDatabase } from "../../db/__tests__/runner-db";
 import { setDbProvider } from "../../db/db-provider";
@@ -168,7 +168,7 @@ try {
 		bodyProject: prodBody.project?.id === proj.id && prodBody.project?.name === "DrainsProject",
 		bodyEnvironment: prodBody.environment?.id === production.id,
 		bodyContainer: prodBody.container === "drains-prod-ctr",
-		signatureVerifies: prodPost.headers["x-dequel-signature"] === expectedSig,
+		signatureVerifies: prodPost.headers["x-dequl-signature"] === expectedSig,
 		extraHeaderSent: prodPost.headers["x-custom-token"] === "abc123",
 		deliveryRecorded:
 			prodDelivery?.status === "delivered" &&
@@ -212,7 +212,7 @@ try {
 	results.sshTransport = {
 		tailThroughSshServer: sshTail[2]?.id === sshServer.id && sshTail[2]?.mode === "ssh",
 		sincePassedOnSsh: isIso(sshTail[1]?.[2]),
-		noSignatureWhenSecretless: sshPost.headers["x-dequel-signature"] === undefined,
+		noSignatureWhenSecretless: sshPost.headers["x-dequl-signature"] === undefined,
 		sshLinesDelivered: JSON.parse(sshPost.body).lines.join() === "ssh-line-1,ssh-line-2",
 	};
 

@@ -24,10 +24,10 @@ export interface RemoteComposeVarRef {
 }
 
 export const parseRemoteComposeVarsMarker = (stdout: string): RemoteComposeVarRef[] => {
-	const line = stdout.split("\n").find((l) => l.startsWith("DEQUEL_COMPOSE_VARS:"));
+	const line = stdout.split("\n").find((l) => l.startsWith("DEQUL_COMPOSE_VARS:"));
 	if (!line) return [];
 	try {
-		const parsed = JSON.parse(line.slice("DEQUEL_COMPOSE_VARS:".length).trim());
+		const parsed = JSON.parse(line.slice("DEQUL_COMPOSE_VARS:".length).trim());
 		return Array.isArray(parsed) ? parsed : [];
 	} catch {
 		return [];
@@ -52,7 +52,7 @@ const buildRawComposeScript = (input: RemoteComposeScriptInput): string => {
 			? `git checkout ${sh(input.branch)}`
 			: "true";
 
-	const remoteWorkspace = input.workspaceRoot.startsWith("/app") ? "$HOME/.dequel/workspace" : input.workspaceRoot;
+	const remoteWorkspace = input.workspaceRoot.startsWith("/app") ? "$HOME/.dequl/workspace" : input.workspaceRoot;
 	const sourceDirLine = input.sourceDir ? `cd ${sh(input.sourceDir)}` : "";
 	const networksRecord = JSON.stringify(input.composeNetworks ?? []);
 	const previousStacks = [...new Set((input.previousStacks ?? []).filter((n) => n.trim()))];
@@ -86,13 +86,13 @@ const buildRawComposeScript = (input: RemoteComposeScriptInput): string => {
 		...composeFileDetectionLines(),
 		'echo "[compose] Raw mode: deploying the compose file verbatim"',
 		'RAW_STACK_NAME=""',
-		`export DEQUEL_NETWORKS=${sh(networksRecord)}`,
+		`export DEQUL_NETWORKS=${sh(networksRecord)}`,
 		"if command -v python3 >/dev/null 2>&1; then",
-		"RAW_STACK_NAME=$(DEQUEL_COMPOSE_FILE=\"$COMPOSE_FILE\" python3 - <<'DEQUEL_RAW_EOF'",
+		"RAW_STACK_NAME=$(DEQUL_COMPOSE_FILE=\"$COMPOSE_FILE\" python3 - <<'DEQUL_RAW_EOF'",
 		"import json, os, re, subprocess, sys",
-		'compose_file = os.environ["DEQUEL_COMPOSE_FILE"]',
+		'compose_file = os.environ["DEQUL_COMPOSE_FILE"]',
 		"try:",
-		"    networks = json.loads(os.environ.get('DEQUEL_NETWORKS') or '[]')",
+		"    networks = json.loads(os.environ.get('DEQUL_NETWORKS') or '[]')",
 		"except Exception:",
 		"    networks = []",
 		"name = ''",
@@ -115,7 +115,7 @@ const buildRawComposeScript = (input: RemoteComposeScriptInput): string => {
 		'    print("[compose] ERROR: raw compose file does not declare external network(s): " + ", ".join(missing), file=sys.stderr)',
 		"    sys.exit(1)",
 		"print(re.sub(r'[^a-z0-9_-]', '', name.lower()) if name else '')",
-		"DEQUEL_RAW_EOF",
+		"DEQUL_RAW_EOF",
 		") || exit 1",
 		"else",
 		'  echo "[compose] WARNING: python3 not found; deriving raw stack name from the workspace directory"',
@@ -165,7 +165,7 @@ export const buildRemoteComposeScript = (input: RemoteComposeScriptInput): strin
 			? `git checkout ${sh(input.branch)}`
 			: "true";
 
-	const remoteWorkspace = input.workspaceRoot.startsWith("/app") ? "$HOME/.dequel/workspace" : input.workspaceRoot;
+	const remoteWorkspace = input.workspaceRoot.startsWith("/app") ? "$HOME/.dequl/workspace" : input.workspaceRoot;
 
 	const envLines = input.environmentVariables.map((v) => `${v.key}=${v.value}`).join("\n");
 	const envRecord = JSON.stringify(Object.fromEntries(input.environmentVariables.map((v) => [v.key, v.value])));
@@ -205,27 +205,27 @@ export const buildRemoteComposeScript = (input: RemoteComposeScriptInput): strin
 		"",
 		...(envLines ? ["cat > .env << 'ENVEOF'", envLines, "ENVEOF", ""] : []),
 		...composeFileDetectionLines(),
-		`export DEQUEL_EXTRA_ENV=${sh(envRecord)}`,
-		`export DEQUEL_ENV_SCOPES=${sh(scopeRecord)}`,
-		`export DEQUEL_SERVICE_ENV=${sh(serviceEnvRecord)}`,
-		`export DEQUEL_NETWORKS=${sh(networksRecord)}`,
+		`export DEQUL_EXTRA_ENV=${sh(envRecord)}`,
+		`export DEQUL_ENV_SCOPES=${sh(scopeRecord)}`,
+		`export DEQUL_SERVICE_ENV=${sh(serviceEnvRecord)}`,
+		`export DEQUL_NETWORKS=${sh(networksRecord)}`,
 		"",
 		"if command -v python3 >/dev/null 2>&1; then",
-		"DEQUEL_COMPOSE_FILE=\"$COMPOSE_FILE\" python3 - <<'DEQUEL_PREFLIGHT_EOF'",
+		"DEQUL_COMPOSE_FILE=\"$COMPOSE_FILE\" python3 - <<'DEQUL_PREFLIGHT_EOF'",
 		"import json, os, re, subprocess, sys",
 		"",
-		'compose_file = os.environ["DEQUEL_COMPOSE_FILE"]',
-		'envs = json.loads(os.environ["DEQUEL_EXTRA_ENV"])',
+		'compose_file = os.environ["DEQUL_COMPOSE_FILE"]',
+		'envs = json.loads(os.environ["DEQUL_EXTRA_ENV"])',
 		"try:",
-		'    scopes = json.loads(os.environ.get("DEQUEL_ENV_SCOPES") or "{}")',
+		'    scopes = json.loads(os.environ.get("DEQUL_ENV_SCOPES") or "{}")',
 		"except Exception:",
 		"    scopes = {}",
 		"try:",
-		'    service_env = json.loads(os.environ.get("DEQUEL_SERVICE_ENV") or "{}")',
+		'    service_env = json.loads(os.environ.get("DEQUL_SERVICE_ENV") or "{}")',
 		"except Exception:",
 		"    service_env = {}",
 		"try:",
-		'    networks = json.loads(os.environ.get("DEQUEL_NETWORKS") or "[]")',
+		'    networks = json.loads(os.environ.get("DEQUL_NETWORKS") or "[]")',
 		"except Exception:",
 		"    networks = []",
 		"",
@@ -260,7 +260,7 @@ export const buildRemoteComposeScript = (input: RemoteComposeScriptInput): strin
 		'    add_ref(m.group(1), "plain")',
 		"",
 		"if refs:",
-		'    print("DEQUEL_COMPOSE_VARS: " + json.dumps(list(refs.values())))',
+		'    print("DEQUL_COMPOSE_VARS: " + json.dumps(list(refs.values())))',
 		"",
 		"missing = []",
 		"for ref in refs.values():",
@@ -312,7 +312,7 @@ export const buildRemoteComposeScript = (input: RemoteComposeScriptInput): strin
 		'            lines.append("      args:")',
 		"            for k, v in build:",
 		'                lines.append("        %s: %s" % (k, json.dumps(v.replace("$", "$$"))))',
-		'    open("dequel-env-override.yml", "w").write("\\n".join(lines) + "\\n")',
+		'    open("dequl-env-override.yml", "w").write("\\n".join(lines) + "\\n")',
 		'    print("[compose] Injected %d runtime env var(s) and %d build arg(s) into %d service(s)" % (len(runtime), len(build), len(services)))',
 		"",
 		"if services and networks:",
@@ -341,16 +341,16 @@ export const buildRemoteComposeScript = (input: RemoteComposeScriptInput): strin
 		"    for n in networks:",
 		'        lines.append("  %s:" % n)',
 		'        lines.append("    external: true")',
-		'    open("dequel-networks-override.yml", "w").write("\\n".join(lines) + "\\n")',
+		'    open("dequl-networks-override.yml", "w").write("\\n".join(lines) + "\\n")',
 		'    print("[compose] Attaching external network(s): %s" % ", ".join(networks))',
-		"DEQUEL_PREFLIGHT_EOF",
+		"DEQUL_PREFLIGHT_EOF",
 		"else:",
 		'  echo "[compose] WARNING: python3 not found; skipping compose variable pre-flight"',
 		"fi",
 		"",
 		'OVERRIDE_ARGS=""',
-		'if [ -f dequel-env-override.yml ]; then OVERRIDE_ARGS="-f dequel-env-override.yml"; fi',
-		'if [ -f dequel-networks-override.yml ]; then OVERRIDE_ARGS="$OVERRIDE_ARGS -f dequel-networks-override.yml"; fi',
+		'if [ -f dequl-env-override.yml ]; then OVERRIDE_ARGS="-f dequl-env-override.yml"; fi',
+		'if [ -f dequl-networks-override.yml ]; then OVERRIDE_ARGS="$OVERRIDE_ARGS -f dequl-networks-override.yml"; fi',
 		`echo "[compose] Building and starting stack (project: deploy-${input.deploymentId})"`,
 		`docker compose -f "$COMPOSE_FILE" $OVERRIDE_ARGS -p deploy-${input.deploymentId} build`,
 		`docker compose -f "$COMPOSE_FILE" $OVERRIDE_ARGS -p deploy-${input.deploymentId} up -d`,

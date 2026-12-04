@@ -39,11 +39,11 @@ Useful fields:
 - **Compose mode** — `managed` (default) or `raw`. Managed deploys map
   ports, inject env vars, and generate domains. Raw deploys the compose
   file verbatim as the stack the file names, with no port mapping, no
-  env injection, and no domain routing. Dequel still records status and
+  env injection, and no domain routing. Dequl still records status and
   logs, and stop and cleanup work as usual.
 - **External networks** — up to 5 existing Docker network names to
   attach the stack to (name pattern `[a-zA-Z0-9_.-]+`, 64 characters
-  max). Before the deploy, Dequel checks each network on the deployment
+  max). Before the deploy, Dequl checks each network on the deployment
   node and fails with the node name when one is missing. In raw mode the
   compose file must also declare every configured network under
   `networks:` with `external: true`.

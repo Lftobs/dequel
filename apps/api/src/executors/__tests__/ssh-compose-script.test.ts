@@ -4,11 +4,11 @@ import { buildRemoteComposeScript } from "../ssh-compose-script";
 
 const input = {
 	deploymentId: "abc123",
-	workspaceRoot: "/home/admin/.dequel/workspace",
+	workspaceRoot: "/home/admin/.dequl/workspace",
 	gitUrl: "https://github.com/owner/repo",
 	commitSha: null,
 	projectName: "test",
-	dockerNetwork: "dequel_net",
+	dockerNetwork: "dequl_net",
 	environmentVariables: [{ key: "PASS", value: "pa$w0rd" }],
 };
 
@@ -43,9 +43,9 @@ describe("buildRemoteComposeScript", () => {
 			composeNetworks: ["legacy"],
 			serviceEnv: { web: { TOKEN: "service" } },
 		});
-		expect(script).toContain("DEQUEL_SERVICE_ENV=");
+		expect(script).toContain("DEQUL_SERVICE_ENV=");
 		expect(script).toContain('"web":{"TOKEN":"service"}');
-		expect(script).toContain("dequel-networks-override.yml");
+		expect(script).toContain("dequl-networks-override.yml");
 		expect(script).toContain('lines.append("      - %s" % n)');
 		expectShellParseable(script);
 	});
@@ -56,9 +56,9 @@ describe("buildRemoteComposeScript in raw mode", () => {
 
 	test("never writes an env file, an env override, or a project rename", () => {
 		expect(script).not.toContain("cat > .env << 'ENVEOF'");
-		expect(script).not.toContain("dequel-env-override.yml");
-		expect(script).not.toContain("DEQUEL_EXTRA_ENV");
-		expect(script).not.toContain("DEQUEL_SERVICE_ENV");
+		expect(script).not.toContain("dequl-env-override.yml");
+		expect(script).not.toContain("DEQUL_EXTRA_ENV");
+		expect(script).not.toContain("DEQUL_SERVICE_ENV");
 		expect(script).not.toContain("-p deploy-");
 		expect(script).toContain('docker compose -f "$COMPOSE_FILE" up -d');
 	});
@@ -68,7 +68,7 @@ describe("buildRemoteComposeScript in raw mode", () => {
 		expect(script).toContain(
 			'[compose] ERROR: raw compose file does not declare external network(s): " + ", ".join(missing)',
 		);
-		expect(script).not.toContain("dequel-networks-override.yml");
+		expect(script).not.toContain("dequl-networks-override.yml");
 	});
 
 	test("tears down previous stacks before starting the new one", () => {

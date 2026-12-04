@@ -14,19 +14,19 @@ export const authRoutes = new Elysia()
 	.use(registerRoutes)
 	.use(oauthRoutes)
 	.use(totpRoutes)
-	.post("/auth/logout", async ({ cookie: { dequel_session, dequel_refresh } }) => {
-		const rt = dequel_refresh.value;
+	.post("/auth/logout", async ({ cookie: { dequl_session, dequl_refresh } }) => {
+		const rt = dequl_refresh.value;
 		if (rt) {
 			try {
 				await blacklistRefreshToken(rt);
 			} catch {}
 		}
-		dequel_session.remove();
-		dequel_refresh.remove();
+		dequl_session.remove();
+		dequl_refresh.remove();
 		return ok(null, "Logged out");
 	})
-	.post("/auth/refresh", async ({ cookie: { dequel_session, dequel_refresh }, set, isSecure }) => {
-		const rt = dequel_refresh.value;
+	.post("/auth/refresh", async ({ cookie: { dequl_session, dequl_refresh }, set, isSecure }) => {
+		const rt = dequl_refresh.value;
 		if (!rt) {
 			set.status = 401;
 			return fail("No refresh token");
@@ -42,14 +42,14 @@ export const authRoutes = new Elysia()
 			return fail("Invalid or expired refresh token");
 		}
 		await blacklistRefreshToken(rt);
-		await issueSession(user, { dequel_session, dequel_refresh }, isSecure);
+		await issueSession(user, { dequl_session, dequl_refresh }, isSecure);
 		return ok(
 			{ username: user.username, userId: user.id, instanceRole: user.instanceRole, expiresIn: 900 },
 			"Token refreshed",
 		);
 	})
-	.get("/auth/me", async ({ cookie: { dequel_session, dequel_refresh }, isSecure }) => {
-		const token = dequel_session.value;
+	.get("/auth/me", async ({ cookie: { dequl_session, dequl_refresh }, isSecure }) => {
+		const token = dequl_session.value;
 		if (token) {
 			const payload = await verifyAccessToken(token);
 			if (payload) {
@@ -69,19 +69,19 @@ export const authRoutes = new Elysia()
 					});
 				}
 				if (user?.disabledAt) {
-					dequel_session.remove();
-					dequel_refresh.remove();
+					dequl_session.remove();
+					dequl_refresh.remove();
 				}
 			}
 		}
-		const rt = dequel_refresh.value;
+		const rt = dequl_refresh.value;
 		if (rt) {
 			const username = await validateRefreshToken(rt);
 			if (username) {
 				const user = await resolveUserByUsername(username);
 				if (user && !user.disabledAt) {
 					await blacklistRefreshToken(rt);
-					await issueSession(user, { dequel_session, dequel_refresh }, isSecure);
+					await issueSession(user, { dequl_session, dequl_refresh }, isSecure);
 					const teams = await listTeamsForUser(user.id);
 					const totp = await getUserTotpState(user.id);
 					return ok({

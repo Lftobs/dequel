@@ -76,7 +76,7 @@ export const totpRoutes = new Elysia()
 			throw err;
 		}
 	})
-	.post("/auth/totp/verify", async ({ body, cookie: { dequel_session, dequel_refresh }, set, isSecure }) => {
+	.post("/auth/totp/verify", async ({ body, cookie: { dequl_session, dequl_refresh }, set, isSecure }) => {
 		const { totpChallengeToken, code, recoveryCode } = (body ?? {}) as {
 			totpChallengeToken?: string;
 			code?: string;
@@ -104,7 +104,7 @@ export const totpRoutes = new Elysia()
 			set.status = 401;
 			return fail(usingCode ? "Invalid verification code" : "Invalid recovery code");
 		}
-		await issueSession(user, { dequel_session, dequel_refresh }, isSecure);
+		await issueSession(user, { dequl_session, dequl_refresh }, isSecure);
 		return ok(
 			{ username: user.username, userId: user.id, instanceRole: user.instanceRole, expiresIn: 900 },
 			"Logged in",

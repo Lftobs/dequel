@@ -15,7 +15,7 @@ import { issueSession, secureContext } from "./session";
 
 export const registerRoutes = new Elysia()
 	.use(secureContext)
-	.post("/auth/register", async ({ body, cookie: { dequel_session, dequel_refresh }, set, isSecure }) => {
+	.post("/auth/register", async ({ body, cookie: { dequl_session, dequl_refresh }, set, isSecure }) => {
 		const { invitationToken, username, password, displayName } = body as {
 			invitationToken?: string;
 			username?: string;
@@ -61,7 +61,7 @@ export const registerRoutes = new Elysia()
 		try {
 			const user = await createLocalUser({ username, password, displayName });
 			await addTeamMember(invitation.teamId, user.id, invitation.role);
-			await issueSession(user, { dequel_session, dequel_refresh }, isSecure);
+			await issueSession(user, { dequl_session, dequl_refresh }, isSecure);
 			return ok(
 				{
 					username: user.username,

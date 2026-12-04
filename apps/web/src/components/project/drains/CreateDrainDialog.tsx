@@ -202,8 +202,8 @@ export function CreateDrainDialog({
 							</div>
 						</div>
 						<p className="text-[11px] text-muted-foreground leading-relaxed">
-							Sent as the x-dequel-signature header (HMAC-SHA256 of each batch body). Stored encrypted, never shown
-							again after saving.
+							Sent as the x-dequl-signature header (HMAC-SHA256 of each batch body). Stored encrypted, never shown again
+							after saving.
 						</p>
 					</div>
 

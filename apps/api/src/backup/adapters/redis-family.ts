@@ -29,7 +29,7 @@ const swapRdbFile = async (ctx: BackupContext, clientBin: string, data: Readable
 	).catch(() => {});
 	await dockerExecWithStdin(
 		ctx.target.containerName,
-		["sh", "-c", "cat > /data/dequel-restore.rdb && mv /data/dequel-restore.rdb /data/dump.rdb"],
+		["sh", "-c", "cat > /data/dequl-restore.rdb && mv /data/dequl-restore.rdb /data/dump.rdb"],
 		data,
 		ctx.server,
 	);

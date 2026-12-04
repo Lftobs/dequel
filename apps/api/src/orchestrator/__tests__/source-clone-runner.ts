@@ -18,7 +18,7 @@ mock.module(fileUrl("../../utils/process-exec"), () => ({
 	}),
 }));
 
-const workspaceRoot = mkdtempSync(join(tmpdir(), "dequel-source-clone-"));
+const workspaceRoot = mkdtempSync(join(tmpdir(), "dequl-source-clone-"));
 
 mock.module(fileUrl("../../utils/config"), () => ({
 	config: { workspaceRoot },

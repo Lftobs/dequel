@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { remoteScriptFailure, summarizeDeploymentError } from "../orchestrator/deployment-errors";
 import { parseComposeServiceEnv } from "../orchestrator/compose-env";
 import { verifyExternalNetworks } from "../orchestrator/compose-networks";
+import { remoteScriptFailure, summarizeDeploymentError } from "../orchestrator/deployment-errors";
 import type { Deployment, Project, Server } from "../types";
 import { config } from "../utils/config";
 import { CANCELLED_FAILURE_REASON } from "../utils/failure-outcome";
@@ -12,8 +12,8 @@ import { buildRemoteDeployScript, cleanupRemoteWorkspace, parseRemoteBuildResult
 import {
 	buildRemoteComposeDestroyScript,
 	buildRemoteComposeScript,
-	parseRemoteComposeVarsMarker,
 	parseRemoteComposeResult,
+	parseRemoteComposeVarsMarker,
 } from "./ssh-compose-script";
 import type { DeploymentExecutor, ExecutorCancelInput, ExecutorDeployInput, ExecutorRollbackInput } from "./types";
 
@@ -103,6 +103,10 @@ const deployFromImage = async (
 			memoryLimitMb: project?.memoryLimitMb,
 			appPort: project?.port,
 			customRunOptions: project?.customRunOptions,
+			healthCheck: project?.healthCheck,
+			restartPolicy: project?.restartPolicy,
+			restartMaxRetries: project?.restartMaxRetries,
+			stopGracePeriodSeconds: project?.stopGracePeriodSeconds,
 			targetServer: server,
 		},
 	);
@@ -113,6 +117,33 @@ const deployFromImage = async (
 	});
 	await emitLog(deployment.id, "system", "Deployment is running");
 	return runtime;
+};
+
+const deployImageRemote = async (deployment: Deployment, project: Project, server: Server) => {
+	const { listDeployments, updateDeploymentStatus } = await getRepo();
+	const { ensureRegistryLogin, pullImage } = await import("../orchestrator/registry");
+	const { findRegistryForImage } = await import("../db/repo/registries");
+
+	await updateDeploymentStatus(deployment.id, "building", { failureReason: null });
+	await emitLog(deployment.id, "system", `Deploying image ${deployment.sourceRef} on server ${server.name}`);
+
+	const registryId = project.registryId ?? (await findRegistryForImage(deployment.sourceRef).catch(() => null));
+	await ensureRegistryLogin(registryId, server, async (line) => emitLog(deployment.id, "build", line));
+	await pullImage(deployment.sourceRef, project.imagePullPolicy ?? "always", server, async (line) =>
+		emitLog(deployment.id, "build", line),
+	);
+
+	await updateDeploymentStatus(deployment.id, "deploying");
+	const previous = (await listDeployments(project.id)).find(
+		(d) => d.id !== deployment.id && d.status === "running" && d.containerName,
+	);
+
+	await deployFromImage(deployment, project, server, deployment.sourceRef, previous);
+
+	if (previous) {
+		await updateDeploymentStatus(previous.id, "inactive", { failureReason: "Superseded by new deployment" });
+		await emitLog(previous.id, "system", `Deployment marked inactive (superseded by ${deployment.id.slice(0, 8)})`);
+	}
 };
 
 const deployComposeRemote = async (deployment: Deployment, project: Project, server: Server) => {
@@ -346,7 +377,7 @@ const markFailed = async (deploymentId: string, error: unknown) => {
 const remoteBuilds = new Map<string, { controller: AbortController; pgid?: string }>();
 
 export const parseRemoteBuildPgid = (line: string): string | undefined => {
-	const match = line.match(/DEQUEL_PGID:\s*(\d+)/);
+	const match = line.match(/DEQUL_PGID:\s*(\d+)/);
 	if (!match) return undefined;
 	const pgid = Number(match[1]);
 	if (!Number.isSafeInteger(pgid) || pgid <= 1) return undefined;
@@ -375,8 +406,12 @@ export const sshExecutor: DeploymentExecutor = {
 	mode: "ssh",
 
 	async deploy({ deployment, project, server }: ExecutorDeployInput) {
-		if (deployment.sourceType !== "git") throw new Error("SSH mode currently supports Git deployments only");
 		if (!project) throw new Error("Deployment requires a project");
+		if (deployment.sourceType === "image") {
+			await deployImageRemote(deployment, project, server);
+			return;
+		}
+		if (deployment.sourceType !== "git") throw new Error("SSH mode currently supports Git and image deployments");
 
 		if (project.buildType === "compose") {
 			try {
@@ -399,7 +434,7 @@ export const sshExecutor: DeploymentExecutor = {
 		const allRows = await listEnvironmentVariablesForDeploy(project.id, deployment.environmentId ?? undefined);
 		const envVars = allRows.filter((v) => v.scope !== "runtime");
 		const { resolveProjectGitUrl } = await import("../orchestrator/source");
-		const pgidEcho = `echo "DEQUEL_PGID:$(ps -o pgid= -p $$ | tr -d ' ')"`;
+		const pgidEcho = `echo "DEQUL_PGID:$(ps -o pgid= -p $$ | tr -d ' ')"`;
 		const script = `${pgidEcho}\n${buildRemoteDeployScript({
 			deploymentId: deployment.id,
 			workspaceRoot: config.workspaceRoot,

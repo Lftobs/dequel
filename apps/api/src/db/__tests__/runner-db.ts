@@ -14,7 +14,7 @@ const parseConnection = (url: string) => {
 	};
 };
 
-const runnerDatabaseName = () => `dequel_runner_${process.pid}_${Date.now().toString(36)}`;
+const runnerDatabaseName = () => `dequl_runner_${process.pid}_${Date.now().toString(36)}`;
 
 const sortedMigrationFiles = async () => {
 	const entries = await readdir(MIGRATIONS_DIR);
@@ -37,7 +37,7 @@ export interface RunnerDatabase {
 }
 
 export const createRunnerDatabase = async (
-	fallbackUrl = "postgresql://dequel:dequel@localhost:5433/dequel",
+	fallbackUrl = "postgresql://dequl:dequl@localhost:5433/dequl",
 ): Promise<RunnerDatabase> => {
 	const base = process.env.TEST_DATABASE_URL ?? fallbackUrl;
 	const { host, port, user, password } = parseConnection(base);

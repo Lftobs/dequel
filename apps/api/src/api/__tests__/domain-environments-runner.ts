@@ -20,6 +20,7 @@ mock.module(fileUrl("../../utils/dns"), () => ({
 mock.module(fileUrl("../../utils/domain-verifier"), () => ({
 	addToCaddyRoute: mock(() => Promise.resolve(true)),
 	removeFromCaddyRoute: mock(() => Promise.resolve(true)),
+	buildCaddySnippet: mock(() => Promise.resolve("")),
 }));
 
 const createdProjectIds: string[] = [];

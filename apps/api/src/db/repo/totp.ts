@@ -91,8 +91,8 @@ export const setupTotpSecret = async (userId: string): Promise<TotpSetup> => {
 		})
 		.where(eq(users.id, userId))
 		.execute();
-	const label = encodeURIComponent(`Dequel:${row.username}`);
-	const issuer = encodeURIComponent("Dequel");
+	const label = encodeURIComponent(`Dequl:${row.username}`);
+	const issuer = encodeURIComponent("Dequl");
 	return { secret, otpauthUri: `otpauth://totp/${label}?secret=${secret}&issuer=${issuer}` };
 };
 

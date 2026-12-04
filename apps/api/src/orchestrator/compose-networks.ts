@@ -4,7 +4,7 @@ import type { Server } from "../types";
 import { dockerBin } from "../utils/docker-bin";
 import { dockerRun } from "../utils/docker-run";
 
-export const COMPOSE_NETWORKS_OVERRIDE_FILE = "dequel-networks-override.yml";
+export const COMPOSE_NETWORKS_OVERRIDE_FILE = "dequl-networks-override.yml";
 
 export const buildComposeNetworkOverrideYaml = (
 	serviceNetworks: Record<string, string[]>,

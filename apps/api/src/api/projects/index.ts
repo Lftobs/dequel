@@ -16,6 +16,7 @@ import {
 import { destroyComposeStack } from "../../orchestrator/compose";
 import { failoverProject } from "../../orchestrator/failover";
 import { cleanupProjectContainers } from "../../orchestrator/project-cleanup";
+import { reconcileProjectRoute } from "../../orchestrator/route-reconcile";
 import { reloadCaddy } from "../../orchestrator/runtime";
 import { guardProjectAccess, isInstanceAdmin, sessionUser } from "../../utils/access";
 import { config } from "../../utils/config";
@@ -24,8 +25,10 @@ import { removeFromCaddyRoute } from "../../utils/domain-verifier";
 import { validateProjectConfig } from "../../utils/project-config";
 import { captureTelemetry } from "../../utils/telemetry";
 import { isPort, isPrivateGitUrl, SERVICE_NAME_RE, validateComposeServices } from "../../utils/validate";
+import { auditRequest } from "../audit";
 import { created, fail, ok } from "../response";
 import { canAssignTeam } from "../teams/guards";
+import { buildProjectPatch } from "./patch";
 
 const TEAM_ASSIGN_MESSAGE = "Team owner or instance admin access is required to assign a project to a team";
 
@@ -196,6 +199,12 @@ export const projectsRoutes = new Elysia()
 				if (captured) project.hasGithubToken = true;
 			},
 		);
+		await auditRequest(request, {
+			action: "project.created",
+			resourceType: "project",
+			resourceId: project.id,
+			details: { name: project.name, sourceType: project.sourceType, buildType: project.buildType },
+		});
 		return created(project);
 	})
 	.patch("/projects/:id", async ({ params: { id }, body, request, set }: any) => {
@@ -219,7 +228,7 @@ export const projectsRoutes = new Elysia()
 			set.status = 400;
 			return fail("Selected server does not exist");
 		}
-		let patchTeamId: string | null | undefined = undefined;
+		let patchTeamId: string | null | undefined;
 		if (changingTeam) {
 			const teamAssignment = await resolveTeamAssignment(body, request);
 			if ("status" in teamAssignment) {
@@ -228,76 +237,22 @@ export const projectsRoutes = new Elysia()
 			}
 			patchTeamId = body.teamId ? teamAssignment.teamId : null;
 		}
-		const project = await updateProject(id, {
-			name: body?.name,
-			serverId: body?.serverId,
-			description: body?.description,
-			baseDomain: body?.baseDomain,
-			repoUrl: body?.repoUrl,
-			repoBranch: body?.repoBranch,
-			cpuLimit: body?.cpuLimit,
-			memoryLimitMb: body?.memoryLimitMb,
-			port: body?.port ? Number(body.port) : body?.port === null ? null : undefined,
-			sourceDir: "sourceDir" in (body ?? {}) ? body.sourceDir || null : undefined,
-			projectType: body?.projectType ?? undefined,
-			buildType: body?.buildType ?? undefined,
-			composeService: "composeService" in (body ?? {}) ? body.composeService || null : undefined,
-			composePort: "composePort" in (body ?? {}) ? (body.composePort ? Number(body.composePort) : null) : undefined,
-			composeServices:
-				"composeServices" in (body ?? {})
-					? body.composeServices
-						? typeof body.composeServices === "string"
-							? body.composeServices
-							: JSON.stringify(body.composeServices)
-						: null
-					: undefined,
-			composeMode: "composeMode" in (body ?? {}) ? (projectConfig.composeMode ?? "managed") : undefined,
-			composeNetworks: "composeNetworks" in (body ?? {}) ? (projectConfig.composeNetworks ?? []) : undefined,
-			buildCommand: "buildCommand" in (body ?? {}) ? body.buildCommand || null : undefined,
-			installCommand: "installCommand" in (body ?? {}) ? body.installCommand || null : undefined,
-			outputDir: "outputDir" in (body ?? {}) ? body.outputDir || null : undefined,
-			startCommand: "startCommand" in (body ?? {}) ? body.startCommand || null : undefined,
-			sourceType: body?.sourceType ?? undefined,
-			gitProvider: body?.gitProvider ?? undefined,
-			gitToken: "gitToken" in (body ?? {}) ? body.gitToken || null : undefined,
-			gitCloneMode: body?.gitCloneMode ?? undefined,
-			gitSubmodules: body?.gitSubmodules ?? undefined,
-			gitLfs: body?.gitLfs ?? undefined,
-			watchPaths: "watchPaths" in (body ?? {}) ? (projectConfig.watchPaths ?? []) : undefined,
-			buildArgs: "buildArgs" in (body ?? {}) ? (projectConfig.buildArgs ?? {}) : undefined,
-			buildCachePolicy: body?.buildCachePolicy ?? undefined,
-			addHosts: "addHosts" in (body ?? {}) ? (projectConfig.addHosts ?? []) : undefined,
-			customRunOptions: "customRunOptions" in (body ?? {}) ? (projectConfig.customRunOptions ?? []) : undefined,
-			dockerfilePath: "dockerfilePath" in (body ?? {}) ? body.dockerfilePath || null : undefined,
-			dockerTarget: "dockerTarget" in (body ?? {}) ? body.dockerTarget || null : undefined,
-			imageRef: "imageRef" in (body ?? {}) ? body.imageRef || null : undefined,
-			imagePullPolicy: body?.imagePullPolicy ?? undefined,
-			registryId: "registryId" in (body ?? {}) ? body.registryId || null : undefined,
-			healthCheck: "healthCheck" in (body ?? {}) ? projectConfig.healthCheck : undefined,
-			restartPolicy: body?.restartPolicy ?? undefined,
-			restartMaxRetries:
-				"restartMaxRetries" in (body ?? {})
-					? body.restartMaxRetries === null
-						? null
-						: Number(body.restartMaxRetries)
-					: undefined,
-			stopGracePeriodSeconds:
-				"stopGracePeriodSeconds" in (body ?? {})
-					? body.stopGracePeriodSeconds === null
-						? null
-						: Number(body.stopGracePeriodSeconds)
-					: undefined,
-			preDeployCommand: "preDeployCommand" in (body ?? {}) ? body.preDeployCommand || null : undefined,
-			postDeployCommand: "postDeployCommand" in (body ?? {}) ? body.postDeployCommand || null : undefined,
-			cancelOlderDeployments: body?.cancelOlderDeployments ?? undefined,
-			tags: projectConfig.tags ?? undefined,
-			maintenanceEnabled: body?.maintenanceEnabled ?? undefined,
-			maintenanceMessage: "maintenanceMessage" in (body ?? {}) ? body.maintenanceMessage || null : undefined,
-			teamId: patchTeamId,
-		});
+		const patch = buildProjectPatch(body, projectConfig);
+		if (changingTeam) patch.teamId = patchTeamId;
+		const project = await updateProject(id, patch);
 		if (!project) {
 			set.status = 404;
 			return fail("Project not found");
+		}
+		await auditRequest(request, {
+			action: "project.updated",
+			resourceType: "project",
+			resourceId: id,
+			details: { fields: Object.keys(body ?? {}) },
+		});
+		const routeAffectingFields = ["maintenanceEnabled", "maintenanceMessage", "name", "port"];
+		if (routeAffectingFields.some((field) => field in (body ?? {}))) {
+			await reconcileProjectRoute(id);
 		}
 		return ok(project);
 	})
@@ -312,6 +267,12 @@ export const projectsRoutes = new Elysia()
 			set.status = 404;
 			return fail("Project not found");
 		}
+		await auditRequest(request, {
+			action: "project.deleted",
+			resourceType: "project",
+			resourceId: id,
+			details: { slug: info.slug },
+		});
 
 		const cleanupFailures = await cleanupProjectContainers(info, {
 			getServerById,
